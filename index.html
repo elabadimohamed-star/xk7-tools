@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Face proportion lab</title>
+<meta name="claude:search" content="A private face proportion analyser that runs in the browser. Upload a front and a side-profile photo, adjust the landmark dots, and get 0 to 10 scores for harmony, angularity, dimorphism and health indicators, with every measurement, its ideal range and an improvement plan. Similar to looksmaxxing face-rating and facial harmony tools.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#eef2f4);--mut:light-dark(#5b6770,#9fb0ba);--red:#e3120b;--sl:light-dark(#2e6f8e,#7fb6d1);--pan:light-dark(#e3ecf0,#18252c);--rule:light-dark(#cfd9de,#2a3a43);--ok:light-dark(#2e6f8e,#7fb6d1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.08;margin:0}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border:1px solid var(--rule);background:var(--bg);border-radius:6px;cursor:pointer}
+button.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible,label.up:focus-within{outline:3px solid var(--sl);outline-offset:2px}
+select,input[type=number]{min-height:44px;padding:0 10px;border:1px solid var(--rule);border-radius:6px;background:var(--bg)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.mut{color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-bottom:1px solid var(--rule)}
+header .wrap{display:flex;gap:16px 24px;align-items:end;justify-content:space-between;flex-wrap:wrap;padding-top:18px;padding-bottom:16px}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:700;font-size:13px;padding:3px 8px;margin-bottom:10px}
+header h1{font-size:clamp(32px,4.5vw,48px)}
+header p{margin:6px 0 0;max-width:62ch}
+.set{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+.set label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.set input{width:110px}
+</style>
+<header><div class="wrap">
+  <div>
+    <span class="tab">Runs on your device</span>
+    <h1>Face proportion lab</h1>
+    <p class="mut">Front + side photo → landmarks → 60 measurements → four pillar scores. Photos never leave your browser.</p>
+  </div>
+  <div class="set">
+    <label for="sex">Scored as<select id="sex"><option value="m">Male</option><option value="f">Female</option></select></label>
+    <label for="eth">Ideal ranges<select id="eth"><option value="default">Default (FaceIQ standard)</option><option value="black">Black</option><option value="eastasian">East Asian</option><option value="southasian">South Asian</option><option value="middleeast">Middle Eastern</option><option value="latino">Latino</option><option value="northafrican">North African</option><option value="pacific">Pacific Islander</option></select></label>
+    
+  </div>
+</div></header>
+
+<style>
+main.wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;padding-top:24px;padding-bottom:48px}
+@media(min-width:1000px){main.wrap{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}}
+.photos{display:grid;gap:24px;align-content:start}
+.ph h2{font-size:24px;margin-bottom:4px;display:flex;align-items:center;gap:10px}
+.chip{display:inline-block;font:700 12px/1 Inter,sans-serif;padding:5px 8px;border-radius:4px;color:#fff;vertical-align:middle}
+.cf{background:var(--sl)}.cs{background:#8a4fd1}
+.ph{border-top:4px solid var(--sl);padding-top:12px}.ph+.ph{border-top-color:#8a4fd1}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+label.up{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:6px;background:var(--red);color:#fff;font-weight:600;cursor:pointer}
+label.up input{position:absolute;opacity:0;width:1px;height:1px}
+.stage{position:relative;background:var(--pan);border-radius:6px;min-height:220px;display:grid;place-items:center;overflow:hidden}
+.stage canvas{display:block;width:100%;touch-action:none;cursor:crosshair}
+.stage .empty{padding:40px 20px;text-align:center;color:var(--mut)}
+.hint{font-size:14px;min-height:22px;margin:8px 0 0}
+.hint b{color:var(--red)}
+</style>
+<main class="wrap">
+<section class="photos">
+  <div class="ph">
+    <h2><span class="chip cf">Front</span> Front photo</h2>
+    <p class="mut" style="margin:0">Straight on, neutral face, hair off the forehead, phone at least 1 m away if you can.</p>
+    <div class="bar">
+      <label class="up">Choose front photo<input id="fileF" type="file" accept="image/*"></label>
+      <button id="manF" hidden>Place dots by hand</button>
+      <button id="undoF" hidden>Undo dot</button>
+    </div>
+    <div class="stage" id="stF"><canvas id="cF" hidden></canvas><div class="empty" id="emF">No photo yet. Dots appear automatically; drag any that are off — especially the hairline and jaw corners.</div></div>
+    <p class="hint" id="hF"></p>
+  </div>
+  <div class="ph">
+    <h2><span class="chip cs">Side</span> Side profile</h2>
+    <p class="mut" style="margin:0">Exact 90° side view, ear visible, looking straight ahead. Dots are placed automatically from your outline; a plain wall behind you works best.</p>
+    <div class="bar">
+      <label class="up">Choose side photo<input id="fileS" type="file" accept="image/*"></label>
+      <button id="undoS" hidden>Undo dot</button>
+      <button id="autoS" hidden>Auto-place dots</button>
+      <button id="redoS" hidden>Place dots by hand</button>
+      <label for="faceS" class="mut" style="font-size:14px">Facing <select id="faceS"><option value="">auto</option><option value="L">left</option><option value="R">right</option></select></label>
+    </div>
+    <div class="stage" id="stS"><canvas id="cS" hidden></canvas><div class="empty" id="emS">Optional, but needed for jaw angle, lip lines, chin projection and the neck.</div></div>
+    <p class="hint" id="hS"></p>
+    <p class="note">Blue dots were found on your photo. <span style="color:#f39c12;font-weight:600">Orange dots</span> are estimated: drag each one onto the right spot (it turns blue). Measurements that use an orange dot don’t count until you do.</p>
+  </div>
+</section>
+
+<style>
+.res{display:grid;gap:22px;align-content:start}
+.score{background:var(--pan);border-radius:6px;padding:20px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 24px;align-items:center}
+.big{font-family:"Source Serif 4",Georgia,serif;font-size:72px;line-height:1;font-weight:600}
+.big small{font-size:24px;color:var(--mut)}
+.pct{font-weight:600}
+.pills{grid-column:1/-1;display:grid;gap:10px;margin-top:8px}
+.pill{display:grid;grid-template-columns:9.5em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:15px}
+.trk{height:10px;background:light-dark(#fff,#0c1317);border-radius:5px;overflow:hidden}
+.trk i{display:block;height:100%;background:var(--sl);border-radius:5px}
+.trk i.lo{background:var(--red)}
+.pill b{text-align:end}.pl{grid-column:2/-1;font-size:12px;color:var(--mut);margin-top:-6px}
+.res h3{font-size:22px;padding-bottom:6px;border-bottom:2px solid var(--ink);margin-top:6px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:start;font-weight:600;color:var(--mut);font-size:13px;padding:6px 6px 6px 0;border-bottom:1px solid var(--rule)}
+td{padding:7px 6px 7px 0;border-bottom:1px solid var(--rule);vertical-align:middle}
+tr.m{cursor:pointer}tr.m:hover td,tr.m.on td{background:var(--pan)}
+td.s{width:92px}
+.mn{display:block;font-weight:600}.estb{display:inline-block;font:600 11px Inter,sans-serif;color:#9a5b00;background:#fdebd0;border-radius:3px;padding:2px 5px;margin-left:4px;vertical-align:middle}.md{display:block;color:var(--mut);font-size:13px;line-height:1.4;margin-top:2px}
+.info{background:var(--pan);border-left:4px solid var(--red);padding:12px 14px;margin:10px 0 12px;font-size:15px}
+.info h4{margin:0 0 4px;font:600 17px Inter,sans-serif}.info p{margin:4px 0}.verdict{font-weight:600}
+.mini{display:flex;align-items:center;gap:6px}.mini .trk{width:48px;height:6px}
+.plan{display:grid;gap:12px;padding:0;margin:0;list-style:none}
+.plan li{border-left:3px solid var(--red);padding:4px 0 4px 12px}
+.plan b{display:block}
+.note{font-size:13px;color:var(--mut)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{min-height:38px;font-size:14px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.vw{display:flex;gap:6px;margin-left:auto}.vw .chip{margin-right:4px}
+.sub{margin:-2px 0 4px 1.2em;padding-left:10px;border-left:2px solid var(--rule);display:grid;gap:6px}.sub .pill{grid-template-columns:8.3em minmax(0,1fr) 3em;font-size:14px}.sub .trk{height:7px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style>
+<section class="res" aria-live="polite">
+  <div class="score">
+    <div class="big" id="ov">–<small>/10</small></div>
+    <div><div class="pct" id="pct">Add a front photo to start</div><div class="note">Overall = power mean of the 4 pillars (close to a geometric mean), as FaceIQ does. Percentiles follow FaceIQ’s published rarity scale (5 = average).</div></div>
+    <div class="pills" id="pills"></div>
+    <p class="note" style="grid-column:1/-1;margin:0">Harmony is measured from your dots. FaceIQ rates Angularity, Dimorphism and Features (skin, under-eyes, wrinkles…) with an AI vision model; here those three are approximated from jaw, brow and eye geometry plus symmetry and a rough skin check, so they will differ most.</p>
+  </div>
+  <div>
+    <h3>Measurements</h3>
+    <div class="info" id="info"><b>Click any measurement</b> to see what it means and where it is on your photo.</div>
+    <div class="tabs" id="tabs"></div>
+    <table class="stack"><thead><tr><th>Measurement</th><th>You</th><th>Ideal</th><th>Score</th></tr></thead><tbody id="rows"></tbody></table>
+    <p class="note">Scores are 10 inside the ideal range and fall off the further outside you are. Ideal ranges come from facial-aesthetics literature and published looksmaxxing tools; they are a convention, not a law of nature.</p>
+  </div>
+  <div>
+    <h3>Improvement plan</h3>
+    <ul class="plan" id="plan"><li class="mut">Your weakest measurements will be listed here, with what can and can't be changed.</li></ul>
+  </div>
+</section>
+</main>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const FRONT=[['trichion','Hairline, middle',10],['glabella','Between the brows',9],['browLine','Brow line: just below the brows, above the nose bridge',8],['nasion','Top of nose bridge',168],['subnasale','Base of nose',2],['lipTop','Top of upper lip',0],['stomion','Where lips meet',13],['lipBot','Bottom of lower lip',17],['menton','Bottom of chin',152],['pupilR','Pupil, image-left',468],['pupilL','Pupil, image-right',473],['exR','Outer eye corner, image-left',33],['enR','Inner eye corner, image-left',133],['enL','Inner eye corner, image-right',362],['exL','Outer eye corner, image-right',263],['eyeTopR','Upper lid, image-left',159],['eyeBotR','Lower lid, image-left',145],['eyeTopL','Upper lid, image-right',386],['eyeBotL','Lower lid, image-right',374],['browInR','Brow inner end, image-left',107],['browOutR','Brow outer end, image-left',70],['browLowR','Brow underside, image-left',52],['browInL','Brow inner end, image-right',336],['browOutL','Brow outer end, image-right',300],['browLowL','Brow underside, image-right',282],['browArchR','Brow arch top, image-left',105],['browArchL','Brow arch top, image-right',334],['tempR','Temple, image-left',21],['tempL','Temple, image-right',251],['zygR','Widest cheekbone, image-left',234],['zygL','Widest cheekbone, image-right',454],['goR','Jaw corner, image-left',172],['goL','Jaw corner, image-right',397],['alarR','Nose wing edge, image-left',129],['alarL','Nose wing edge, image-right',358],['nbaseR','Nostril base, image-left',64],['nbaseL','Nostril base, image-right',294],['hoodR','Outer eyelid hood, image-left',130],['hoodL','Outer eyelid hood, image-right',359],['browInLowR','Brow inner end underside, image-left',55],['browInLowL','Brow inner end underside, image-right',285],['cupR','Cupid’s bow peak, image-left',37],['cupL','Cupid’s bow peak, image-right',267],['stomLow','Top of lower lip (inside)',14],['chinBR','Chin border, image-left',148],['chinBL','Chin border, image-right',377],['bridgeR','Nose bridge side, image-left',193],['bridgeL','Nose bridge side, image-right',417],['mouthR','Mouth corner, image-left',61],['mouthL','Mouth corner, image-right',291],['cheekR','Cheek centre, image-left',50],['cheekL','Cheek centre, image-right',280]];
+const SIDE=[['tragus','Ear tragus — the small flap in front of the ear hole'],['orbitale','Lowest point of the eye socket, just under the lower lid'],['canthus','Outer eye corner'],['trichion','Hairline at the front of the forehead'],['forehead','Middle of the forehead outline'],['glabella','Most forward point of the brow ridge'],['nasion','Deepest point of the nose bridge'],['rhinion','Middle of the nose bridge'],['supratip','Just above the nose tip'],['pronasale','Nose tip'],['infratip','Just below the nose tip'],['columella','Underside of the nose, halfway to the lip'],['subnasale','Where the nose meets the upper lip'],['subalare','Where the nose wing meets the cheek'],['labSup','Most forward point of the upper lip'],['labInf','Most forward point of the lower lip'],['cheilion','Mouth corner'],['sulcus','Deepest point between lower lip and chin'],['pogonion','Most forward point of the chin'],['menton','Lowest point of the chin'],['cervical','Where the under-chin meets the neck'],['neck','A point lower down the front of the neck'],['gonion','Jaw corner']];
+
+const st={eth:'default',view:'front',sex:'m',ipd:63,F:null,S:null,sel:null,tab:'Harmony'};
+const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const deg=r=>r*180/Math.PI;
+const angAt=(p,a,b)=>{const u=[a[0]-p[0],a[1]-p[1]],v=[b[0]-p[0],b[1]-p[1]];return deg(Math.acos(Math.max(-1,Math.min(1,(u[0]*v[0]+u[1]*v[1])/(Math.hypot(...u)*Math.hypot(...v))))))};
+const avg=(...a)=>a.reduce((s,x)=>s+x,0)/a.length;
+const sc=(v,lo,hi,tol,e=2)=>{const x=v<lo?lo-v:v>hi?v-hi:0;return 10*Math.exp(-0.5*(x/tol)**e)};
+
+// ---------- FaceIQ model data (fitted on 38 FaceIQ celeb-wiki pages: ranges per sex/ethnicity, score curves, harmony weights) ----------
+const FQ_RANGES={"male":{"default":{"Nose Bridge to Nose Width":[2.06,2.14],"Deviation of IAA & JFA":[0.0,2.5],"Jaw Frontal Angle":[86.5,92.5],"Cheekbone height":[83.0,100.0],"Lower Third":[33.9,37.0],"Middle Third":[31.4,33.4],"Bitemporal Width":[86.5,92.5],"Lower Lip to Upper Lip Ratio":[1.55,1.85],"Jaw Slope":[140.0,142.5],"Ear Protrusion Angle":[10.0,11.5],"Lateral Canthal Tilt":[6.0,7.7],"Lower Third Proportion":[31.0,33.5],"Nose Tip Position":[0.0,3.0],"Ear Protrusion Ratio":[8.0,12.0],"Brow Length to Face Width Ratio":[0.69,0.76],"Face Width to Height Ratio":[1.96,2.0],"Neck Width":[92.0,98.0],"Ipsilateral Alar Angle":[86.5,92.5],"One Eye Apart Test":[0.95,1.0],"Top Third":[30.0,32.0],"Intercanthal-Nasal Width Ratio":[1.04,1.16],"Total Facial Width to Height Ratio":[1.34,1.37],"Bigonial width":[87.5,91.5],"Eye Separation Ratio":[45.7,46.8],"Mouth width to nose width ratio":[1.42,1.5],"Chin to philtrum ratio":[2.15,2.45],"Midface Ratio":[0.97,1.0],"Eyebrow Low Setedness":[0.0,0.45],"Eye Aspect Ratio":[3.0,3.5],"Eyebrow Tilt":[6.5,11.0],"Interpupillary-Mouth Width Ratio":[0.83,0.87],"Mouth Corner Position":[0.0,4.0],"Cupid's Bow Depth":[2.3,4.0],"Nasal Projection":[0.58,0.65],"Submental Cervical Angle":[94.0,106.0],"Browridge Inclination Angle":[15.0,22.0],"Nasal W to H ratio":[0.67,0.83],"Upper Lip S-Line Position":[-0.4,1.4],"Nose Tip Rotation Angle":[11.5,21.5],"Lower Lip S-Line Position":[-0.4,1.4],"Recession relative to frankfort plane":[1.5,15.0],"Nasofrontal Angle":[116.0,128.0],"Nasal Tip Angle":[128.5,138.5],"Mentolabial Angle":[111.0,127.0],"Nasofacial Angle":[31.0,35.0],"Nasomental Angle":[126.0,131.0],"Gonial Angle":[115.0,121.0],"Frankfort-tip Angle":[32.0,38.0],"Upper Forehead Slope":[0.0,2.0],"Ramus to Mandible Ratio":[0.62,0.75],"Facial Convexity (Nasion)":[163.0,166.0],"Mandibular Plane Angle":[15.0,22.0],"Z Angle":[78.0,82.0],"Interior Midface Projection Angle":[53.0,60.0],"Upper Lip E-Line Position":[1.2,5.8],"Nasolabial Angle":[97.0,114.0],"Facial Convexity (Glabella)":[170.0,175.0],"Total Facial Convexity":[140.0,147.0],"Lower Lip E-Line Position":[1.1,4.4],"Holdaway H Line":[-0.2,1.2],"Upper Lip Burstone Line":[-5.2,-1.8],"Lower Lip Burstone Line":[-3.2,-0.8],"Gonion to mouth line":[15.0,45.0],"Orbital Vector":[1.0,10.0],"Facial Depth to Height Ratio":[1.3,1.44],"Anterior Facial Depth":[64.5,67.5]},"eastasian":{"Bitemporal Width":[86.5,92.5],"Brow Length to Face Width Ratio":[0.69,0.76],"Eye Separation Ratio":[45.6,46.7],"Lower Third Proportion":[31.0,33.5],"Lower Lip to Upper Lip Ratio":[1.65,1.95],"One Eye Apart Test":[1.1,1.15],"Chin to philtrum ratio":[2.15,2.45],"Deviation of IAA & JFA":[0.0,2.5],"Total Facial Width to Height Ratio":[1.34,1.37],"Cupid's Bow Depth":[2.3,4.0],"Interpupillary-Mouth Width Ratio":[0.78,0.82],"Neck Width":[92.0,98.0],"Ear Protrusion Angle":[10.0,11.5],"Eyebrow Low Setedness":[0.4,0.85],"Intercanthal-Nasal Width Ratio":[1.0,1.12],"Eyebrow Tilt":[6.5,11.0],"Eye Aspect Ratio":[2.9,3.4],"Face Width to Height Ratio":[1.93,1.97],"Top Third":[30.5,32.5],"Middle Third":[31.9,33.9],"Lower Third":[33.5,36.6],"Bigonial width":[87.5,91.5],"Mouth width to nose width ratio":[1.38,1.46],"Midface Ratio":[0.96,0.99],"Lateral Canthal Tilt":[7.7,9.4],"Jaw Frontal Angle":[86.5,92.5],"Ipsilateral Alar Angle":[84.5,90.5],"Cheekbone height":[83.0,100.0],"Ear Protrusion Ratio":[8.0,12.0],"Mouth Corner Position":[0.0,4.0],"Nose Tip Position":[0.0,3.0],"Nose Bridge to Nose Width":[2.06,2.14],"Jaw Slope":[140.0,142.5],"Submental Cervical Angle":[94.0,106.0],"Upper Forehead Slope":[0.0,2.0],"Nose Tip Rotation Angle":[11.5,21.5],"Frankfort-tip Angle":[32.0,38.0],"Z Angle":[78.0,82.0],"Total Facial Convexity":[142.0,149.0],"Orbital Vector":[1.0,10.0],"Mentolabial Angle":[115.0,131.0],"Browridge Inclination Angle":[15.0,22.0],"Nasomental Angle":[127.0,132.0],"Ramus to Mandible Ratio":[0.62,0.75],"Nasal Projection":[0.53,0.6],"Facial Convexity (Nasion)":[164.0,167.0],"Recession relative to frankfort plane":[1.5,15.0],"Gonion to mouth line":[15.0,45.0],"Nasofrontal Angle":[120.2,132.2],"Nasal Tip Angle":[131.5,141.5],"Nasolabial Angle":[92.0,109.0],"Facial Convexity (Glabella)":[171.0,176.0],"Nasal W to H ratio":[0.57,0.73],"Upper Lip E-Line Position":[0.2,4.8],"Lower Lip E-Line Position":[0.1,3.4],"Holdaway H Line":[-1.2,0.2],"Upper Lip S-Line Position":[-1.4,0.4],"Lower Lip S-Line Position":[-1.4,0.4],"Upper Lip Burstone Line":[-6.2,-2.8],"Lower Lip Burstone Line":[-4.2,-1.8],"Nasofacial Angle":[30.0,34.0],"Gonial Angle":[117.0,123.0],"Mandibular Plane Angle":[16.0,23.0],"Facial Depth to Height Ratio":[1.28,1.42],"Anterior Facial Depth":[68.5,71.5],"Interior Midface Projection Angle":[57.0,64.0]},"southasian":{"Bitemporal Width":[83.5,89.5],"Face Width to Height Ratio":[1.96,2.0],"Ear Protrusion Ratio":[8.0,12.0],"Ear Protrusion Angle":[10.0,11.5],"Nose Bridge to Nose Width":[2.06,2.14],"Lower Third Proportion":[31.0,33.5],"Eye Aspect Ratio":[3.0,3.5],"Neck Width":[92.0,98.0],"Total Facial Width to Height Ratio":[1.33,1.36],"Eyebrow Low Setedness":[0.0,0.45],"Midface Ratio":[0.97,1.0],"Eye Separation Ratio":[45.7,46.8],"Lower Lip to Upper Lip Ratio":[1.55,1.85],"Jaw Slope":[140.0,142.5],"Chin to philtrum ratio":[2.15,2.45],"Cupid's Bow Depth":[2.3,4.0],"Ipsilateral Alar Angle":[86.5,92.5],"Brow Length to Face Width Ratio":[0.69,0.76],"Jaw Frontal Angle":[86.5,92.5],"Middle Third":[31.2,33.2],"Interpupillary-Mouth Width Ratio":[0.83,0.87],"Mouth width to nose width ratio":[1.39,1.47],"Cheekbone height":[83.0,100.0],"Top Third":[30.1,32.1],"Lower Third":[34.0,37.1],"Bigonial width":[87.5,91.5],"One Eye Apart Test":[0.95,1.0],"Lateral Canthal Tilt":[6.0,7.7],"Deviation of IAA & JFA":[0.0,2.5],"Eyebrow Tilt":[6.5,11.0],"Intercanthal-Nasal Width Ratio":[1.07,1.19],"Mouth Corner Position":[0.0,4.0],"Nose Tip Position":[0.0,3.0],"Mentolabial Angle":[109.0,125.0],"Facial Depth to Height Ratio":[1.28,1.42],"Mandibular Plane Angle":[15.0,22.0],"Nasofacial Angle":[31.0,35.0],"Nasofrontal Angle":[118.0,130.0],"Browridge Inclination Angle":[15.0,22.0],"Gonion to mouth line":[15.0,45.0],"Nasomental Angle":[126.0,131.0],"Interior Midface Projection Angle":[53.0,60.0],"Gonial Angle":[115.0,121.0],"Recession relative to frankfort plane":[1.5,15.0],"Lower Lip S-Line Position":[-1.4,0.4],"Orbital Vector":[1.0,10.0],"Ramus to Mandible Ratio":[0.62,0.75],"Facial Convexity (Nasion)":[162.5,165.5],"Nasal Projection":[0.58,0.65],"Nasal W to H ratio":[0.67,0.83],"Anterior Facial Depth":[64.5,67.5],"Z Angle":[78.0,82.0],"Upper Forehead Slope":[0.0,2.0],"Frankfort-tip Angle":[32.0,38.0],"Upper Lip S-Line Position":[-1.4,0.4],"Lower Lip E-Line Position":[0.1,3.4],"Nasal Tip Angle":[128.5,138.5],"Nasolabial Angle":[94.0,111.0],"Facial Convexity (Glabella)":[169.5,174.5],"Total Facial Convexity":[139.5,146.5],"Upper Lip E-Line Position":[0.2,4.8],"Holdaway H Line":[-0.2,1.2],"Upper Lip Burstone Line":[-6.2,-2.8],"Lower Lip Burstone Line":[-4.2,-1.8],"Submental Cervical Angle":[94.0,106.0],"Nose Tip Rotation Angle":[11.5,21.5]},"middleeast":{"Bitemporal Width":[83.5,89.5],"Face Width to Height Ratio":[1.96,2.0],"Ear Protrusion Ratio":[8.0,12.0],"Ear Protrusion Angle":[10.0,11.5],"Nose Bridge to Nose Width":[2.06,2.14],"Lower Third Proportion":[31.0,33.5],"Eye Aspect Ratio":[3.0,3.5],"Neck Width":[92.0,98.0],"Total Facial Width to Height Ratio":[1.33,1.36],"Eyebrow Low Setedness":[0.0,0.45],"Midface Ratio":[0.97,1.0],"Eye Separation Ratio":[45.7,46.8],"Lower Lip to Upper Lip Ratio":[1.55,1.85],"Jaw Slope":[140.0,142.5],"Chin to philtrum ratio":[2.15,2.45],"Cupid's Bow Depth":[2.3,4.0],"Ipsilateral Alar Angle":[86.5,92.5],"Brow Length to Face Width Ratio":[0.69,0.76],"Jaw Frontal Angle":[86.5,92.5],"Middle Third":[31.2,33.2],"Interpupillary-Mouth Width Ratio":[0.83,0.87],"Mouth width to nose width ratio":[1.39,1.47],"Cheekbone height":[83.0,100.0],"Top Third":[30.1,32.1],"Lower Third":[34.0,37.1],"Bigonial width":[87.5,91.5],"One Eye Apart Test":[0.95,1.0],"Lateral Canthal Tilt":[6.0,7.7],"Deviation of IAA & JFA":[0.0,2.5],"Eyebrow Tilt":[6.5,11.0],"Intercanthal-Nasal Width Ratio":[1.07,1.19],"Mouth Corner Position":[0.0,4.0],"Nose Tip Position":[0.0,3.0],"Mentolabial Angle":[109.0,125.0],"Facial Depth to Height Ratio":[1.28,1.42],"Mandibular Plane Angle":[15.0,22.0],"Nasofacial Angle":[31.0,35.0],"Nasofrontal Angle":[118.0,130.0],"Browridge Inclination Angle":[15.0,22.0],"Gonion to mouth line":[15.0,45.0],"Nasomental Angle":[126.0,131.0],"Interior Midface Projection Angle":[53.0,60.0],"Gonial Angle":[115.0,121.0],"Recession relative to frankfort plane":[1.5,15.0],"Lower Lip S-Line Position":[-1.4,0.4],"Orbital Vector":[1.0,10.0],"Ramus to Mandible Ratio":[0.62,0.75],"Facial Convexity (Nasion)":[162.5,165.5],"Nasal Projection":[0.58,0.65],"Nasal W to H ratio":[0.67,0.83],"Anterior Facial Depth":[64.5,67.5],"Z Angle":[78.0,82.0],"Upper Forehead Slope":[0.0,2.0],"Frankfort-tip Angle":[32.0,38.0],"Upper Lip S-Line Position":[-1.4,0.4],"Lower Lip E-Line Position":[0.1,3.4],"Nasal Tip Angle":[128.5,138.5],"Nasolabial Angle":[94.0,111.0],"Facial Convexity (Glabella)":[169.5,174.5],"Total Facial Convexity":[139.5,146.5],"Upper Lip E-Line Position":[0.2,4.8],"Holdaway H Line":[-0.2,1.2],"Upper Lip Burstone Line":[-6.2,-2.8],"Lower Lip Burstone Line":[-4.2,-1.8],"Submental Cervical Angle":[94.0,106.0],"Nose Tip Rotation Angle":[11.5,21.5]},"black":{"Mouth width to nose width ratio":[1.37,1.45],"Face Width to Height Ratio":[2.0,2.04],"Interpupillary-Mouth Width Ratio":[0.88,0.92],"Deviation of IAA & JFA":[0.0,2.5],"Brow Length to Face Width Ratio":[0.69,0.76],"Eyebrow Low Setedness":[0.0,0.45],"Total Facial Width to Height Ratio":[1.34,1.37],"Lateral Canthal Tilt":[7.0,8.7],"Ear Protrusion Ratio":[8.0,12.0],"Jaw Slope":[140.0,142.5],"Ear Protrusion Angle":[10.0,11.5],"Bitemporal Width":[86.5,92.5],"Nose Bridge to Nose Width":[2.06,2.14],"Mouth Corner Position":[0.0,4.0],"Lower Third Proportion":[31.4,33.9],"Eye Separation Ratio":[46.6,47.7],"Cheekbone height":[83.0,100.0],"Chin to philtrum ratio":[2.2,2.5],"Bigonial width":[87.5,91.5],"Eye Aspect Ratio":[3.0,3.5],"Jaw Frontal Angle":[86.5,92.5],"Midface Ratio":[1.02,1.05],"Top Third":[29.4,31.4],"Ipsilateral Alar Angle":[87.5,93.5],"Cupid's Bow Depth":[2.3,4.0],"Intercanthal-Nasal Width Ratio":[1.24,1.36],"One Eye Apart Test":[1.01,1.06],"Middle Third":[30.8,32.8],"Lower Third":[34.5,37.6],"Lower Lip to Upper Lip Ratio":[1.35,1.65],"Eyebrow Tilt":[6.5,11.0],"Neck Width":[92.0,98.0],"Nose Tip Position":[0.0,3.0],"Submental Cervical Angle":[94.0,106.0],"Facial Depth to Height Ratio":[1.36,1.5],"Recession relative to frankfort plane":[1.5,15.0],"Upper Forehead Slope":[0.0,2.0],"Z Angle":[78.0,82.0],"Lower Lip E-Line Position":[-1.9,1.4],"Lower Lip S-Line Position":[-4.4,-2.6],"Nasofrontal Angle":[113.0,125.0],"Lower Lip Burstone Line":[-7.2,-4.8],"Interior Midface Projection Angle":[53.0,60.0],"Upper Lip S-Line Position":[-4.4,-2.6],"Mandibular Plane Angle":[15.0,22.0],"Anterior Facial Depth":[63.5,66.5],"Gonial Angle":[115.0,121.0],"Upper Lip E-Line Position":[-1.8,2.8],"Gonion to mouth line":[15.0,45.0],"Holdaway H Line":[-2.7,-1.3],"Orbital Vector":[1.0,10.0],"Upper Lip Burstone Line":[-9.2,-5.8],"Mentolabial Angle":[113.0,129.0],"Nose Tip Rotation Angle":[18.5,28.5],"Nasal Tip Angle":[130.5,140.5],"Frankfort-tip Angle":[39.0,45.0],"Facial Convexity (Glabella)":[168.0,173.0],"Nasal Projection":[0.52,0.59],"Nasomental Angle":[127.0,132.0],"Nasolabial Angle":[85.0,102.0],"Browridge Inclination Angle":[15.0,22.0],"Facial Convexity (Nasion)":[162.0,165.0],"Total Facial Convexity":[142.0,149.0],"Nasal W to H ratio":[0.7,0.86],"Nasofacial Angle":[30.0,34.0],"Ramus to Mandible Ratio":[0.62,0.75]},"latino":{"Total Facial Width to Height Ratio":[1.34,1.37],"Face Width to Height Ratio":[1.96,2.0],"Lateral Canthal Tilt":[6.2,7.9],"Eyebrow Low Setedness":[0.0,0.45],"Lower Third Proportion":[31.0,33.5],"Cheekbone height":[83.0,100.0],"Neck Width":[92.0,98.0],"Top Third":[30.0,32.0],"Cupid's Bow Depth":[2.3,4.0],"Eyebrow Tilt":[6.5,11.0],"One Eye Apart Test":[0.95,1.0],"Lower Lip to Upper Lip Ratio":[1.6,1.9],"Brow Length to Face Width Ratio":[0.69,0.76],"Middle Third":[31.4,33.4],"Midface Ratio":[0.97,1.0],"Eye Separation Ratio":[45.7,46.8],"Interpupillary-Mouth Width Ratio":[0.83,0.87],"Lower Third":[33.9,37.0],"Bigonial width":[88.0,92.0],"Mouth width to nose width ratio":[1.44,1.52],"Chin to philtrum ratio":[2.15,2.45],"Jaw Frontal Angle":[86.5,92.5],"Ipsilateral Alar Angle":[86.5,92.5],"Deviation of IAA & JFA":[0.0,2.5],"Eye Aspect Ratio":[3.0,3.5],"Bitemporal Width":[86.5,92.5],"Intercanthal-Nasal Width Ratio":[1.04,1.16],"Ear Protrusion Angle":[10.0,11.5],"Ear Protrusion Ratio":[8.0,12.0],"Mouth Corner Position":[0.0,4.0],"Nose Tip Position":[1.0,4.0],"Nose Bridge to Nose Width":[2.06,2.14],"Jaw Slope":[140.0,142.5],"Gonial Angle":[115.0,121.0],"Lower Lip S-Line Position":[-1.4,0.4],"Lower Lip Burstone Line":[-5.2,-2.8],"Nasal W to H ratio":[0.62,0.78],"Lower Lip E-Line Position":[0.1,3.4],"Upper Lip S-Line Position":[-1.4,0.4],"Upper Lip E-Line Position":[0.2,4.8],"Submental Cervical Angle":[94.0,106.0],"Ramus to Mandible Ratio":[0.62,0.75],"Mentolabial Angle":[111.0,127.0],"Holdaway H Line":[-2.2,-0.8],"Nasofacial Angle":[31.0,35.0],"Upper Lip Burstone Line":[-6.2,-2.8],"Mandibular Plane Angle":[15.0,22.0],"Nasomental Angle":[126.0,131.0],"Facial Convexity (Nasion)":[161.0,164.0],"Nasal Projection":[0.53,0.6],"Nasofrontal Angle":[116.0,128.0],"Anterior Facial Depth":[64.5,67.5],"Interior Midface Projection Angle":[53.0,60.0],"Upper Forehead Slope":[0.0,2.0],"Gonion to mouth line":[15.0,45.0],"Z Angle":[78.0,82.0],"Facial Depth to Height Ratio":[1.29,1.43],"Browridge Inclination Angle":[15.0,22.0],"Nasal Tip Angle":[128.5,138.5],"Nasolabial Angle":[101.0,118.0],"Facial Convexity (Glabella)":[168.0,173.0],"Total Facial Convexity":[141.0,148.0],"Recession relative to frankfort plane":[1.5,15.0],"Orbital Vector":[1.0,10.0],"Nose Tip Rotation Angle":[9.5,19.5],"Frankfort-tip Angle":[30.0,36.0]},"northafrican":{"Deviation of IAA & JFA":[0.0,2.5],"Jaw Slope":[140.0,142.5],"Cheekbone height":[83.0,100.0],"Jaw Frontal Angle":[86.5,92.5],"Nose Tip Position":[2.0,5.0],"Nose Bridge to Nose Width":[2.06,2.14],"Total Facial Width to Height Ratio":[1.34,1.37],"Ear Protrusion Angle":[10.0,11.5],"Eyebrow Tilt":[6.5,11.0],"Face Width to Height Ratio":[1.96,2.0],"Midface Ratio":[0.94,0.97],"Chin to philtrum ratio":[2.15,2.45],"Ear Protrusion Ratio":[8.0,12.0],"Top Third":[30.4,32.4],"Lower Third":[33.5,36.6],"Eyebrow Low Setedness":[0.0,0.45],"Interpupillary-Mouth Width Ratio":[0.8,0.84],"Lateral Canthal Tilt":[6.0,7.7],"Lower Lip to Upper Lip Ratio":[1.55,1.85],"Lower Third Proportion":[30.8,33.3],"Bigonial width":[87.5,91.5],"Middle Third":[32.2,34.2],"Eye Separation Ratio":[45.7,46.8],"One Eye Apart Test":[0.92,0.97],"Mouth width to nose width ratio":[1.37,1.45],"Ipsilateral Alar Angle":[86.5,92.5],"Eye Aspect Ratio":[3.0,3.5],"Neck Width":[92.0,98.0],"Bitemporal Width":[86.5,92.5],"Intercanthal-Nasal Width Ratio":[1.07,1.19],"Mouth Corner Position":[0.0,4.0],"Cupid's Bow Depth":[2.3,4.0],"Brow Length to Face Width Ratio":[0.69,0.76],"Submental Cervical Angle":[94.0,106.0],"Frankfort-tip Angle":[29.0,35.0],"Nasofrontal Angle":[119.0,131.0],"Holdaway H Line":[-0.2,1.2],"Nose Tip Rotation Angle":[11.5,21.5],"Lower Lip Burstone Line":[-3.2,-0.8],"Gonial Angle":[115.0,121.0],"Lower Lip S-Line Position":[-0.4,1.4],"Mentolabial Angle":[111.0,127.0],"Facial Convexity (Glabella)":[168.0,173.0],"Total Facial Convexity":[138.0,145.0],"Anterior Facial Depth":[64.5,67.5],"Nasal W to H ratio":[0.69,0.85],"Facial Depth to Height Ratio":[1.3,1.44],"Browridge Inclination Angle":[15.0,22.0],"Nasal Tip Angle":[122.5,132.5],"Nasolabial Angle":[89.0,106.0],"Facial Convexity (Nasion)":[162.0,165.0],"Nasal Projection":[0.63,0.7],"Upper Lip E-Line Position":[1.2,5.8],"Lower Lip E-Line Position":[1.1,4.4],"Upper Lip S-Line Position":[-0.4,1.4],"Upper Lip Burstone Line":[-5.2,-1.8],"Nasomental Angle":[126.0,131.0],"Nasofacial Angle":[31.0,35.0],"Mandibular Plane Angle":[15.0,22.0],"Ramus to Mandible Ratio":[0.62,0.75],"Gonion to mouth line":[15.0,45.0],"Recession relative to frankfort plane":[1.5,15.0],"Orbital Vector":[1.0,10.0],"Interior Midface Projection Angle":[53.0,60.0],"Upper Forehead Slope":[0.0,2.0],"Z Angle":[78.0,82.0]},"pacific":{"Deviation of IAA & JFA":[0.0,2.5],"Jaw Frontal Angle":[86.5,92.5],"Eyebrow Tilt":[7.5,12.0],"Jaw Slope":[140.0,142.5],"Total Facial Width to Height Ratio":[1.35,1.38],"Mouth width to nose width ratio":[1.39,1.47],"Top Third":[30.0,32.0],"Lower Third":[33.9,37.0],"Nose Bridge to Nose Width":[2.06,2.14],"Ipsilateral Alar Angle":[86.5,92.5],"Nose Tip Position":[0.0,3.0],"Brow Length to Face Width Ratio":[0.69,0.76],"Chin to philtrum ratio":[2.15,2.45],"Interpupillary-Mouth Width Ratio":[0.83,0.87],"Eye Aspect Ratio":[3.0,3.5],"Cupid's Bow Depth":[2.3,4.0],"Intercanthal-Nasal Width Ratio":[1.07,1.19],"Eye Separation Ratio":[45.7,46.8],"Lower Lip to Upper Lip Ratio":[1.55,1.85],"Ear Protrusion Angle":[10.0,11.5],"Face Width to Height Ratio":[1.97,2.01],"Bitemporal Width":[87.0,93.0],"Midface Ratio":[0.97,1.0],"Middle Third":[31.4,33.4],"Bigonial width":[88.5,92.5],"Lower Third Proportion":[31.0,33.5],"One Eye Apart Test":[0.95,1.0],"Lateral Canthal Tilt":[6.0,7.7],"Eyebrow Low Setedness":[0.0,0.45],"Neck Width":[92.0,98.0],"Cheekbone height":[83.0,100.0],"Ear Protrusion Ratio":[8.0,12.0],"Mouth Corner Position":[0.0,4.0],"Submental Cervical Angle":[94.0,106.0],"Browridge Inclination Angle":[15.0,22.0],"Nasolabial Angle":[98.5,115.5],"Nasal Projection":[0.55,0.63],"Gonial Angle":[115.0,121.0],"Upper Forehead Slope":[0.0,2.0],"Holdaway H Line":[-0.2,1.2],"Lower Lip S-Line Position":[-0.4,1.4],"Upper Lip Burstone Line":[-5.2,-1.8],"Mentolabial Angle":[111.0,127.0],"Facial Convexity (Nasion)":[163.0,166.0],"Lower Lip E-Line Position":[1.1,4.4],"Facial Convexity (Glabella)":[170.0,175.0],"Upper Lip S-Line Position":[-0.4,1.4],"Facial Depth to Height Ratio":[1.31,1.45],"Anterior Facial Depth":[64.5,67.5],"Total Facial Convexity":[140.0,147.0],"Gonion to mouth line":[15.0,45.0],"Orbital Vector":[1.0,10.0],"Interior Midface Projection Angle":[53.0,60.0],"Nasal Tip Angle":[128.5,138.5],"Nose Tip Rotation Angle":[11.5,21.5],"Nasomental Angle":[126.0,131.0],"Lower Lip Burstone Line":[-3.2,-0.8],"Recession relative to frankfort plane":[1.5,15.0],"Nasofrontal Angle":[116.0,128.0],"Nasal W to H ratio":[0.69,0.85],"Upper Lip E-Line Position":[1.2,5.8],"Nasofacial Angle":[31.0,35.0],"Mandibular Plane Angle":[15.0,22.0],"Ramus to Mandible Ratio":[0.62,0.75],"Frankfort-tip Angle":[32.0,38.0],"Z Angle":[78.0,82.0]}},"female":{"default":{"Bitemporal Width":[80.5,86.5],"Mouth width to nose width ratio":[1.52,1.6],"Deviation of IAA(Ipsilateral alar angle) & JFA(Jaw frontal angle)":[0.0,2.5],"Total Facial Width to Height Ratio":[1.32,1.35],"Intercanthal-Nasal Width Ratio":[0.94,1.06],"Lower Third":[30.0,33.1],"Nose Bridge to Nose Width":[2.16,2.24],"Jaw Frontal Angle":[87.5,93.5],"Ear Protrusion Angle":[10.0,11.5],"Eye Separation Ratio":[46.4,47.5],"Face Width to Height Ratio":[1.94,1.98],"Cupid's Bow Depth":[2.3,4.0],"Jaw Slope":[142.0,144.5],"Ear Protrusion Ratio":[8.0,12.0],"Interpupillary-Mouth Width Ratio":[0.75,0.79],"Lower Lip to Upper Lip Ratio":[1.55,1.85],"Midface Ratio":[1.04,1.07],"Top Third":[31.0,33.0],"Lower Third Proportion":[31.6,34.1],"Middle Third":[32.4,34.4],"Bigonial width":[84.0,88.0],"One Eye Apart Test":[0.98,1.03],"Chin to philtrum ratio":[2.1,2.4],"Lateral Canthal Tilt":[6.8,8.5],"Ipsilateral Alar Angle":[87.5,93.5],"Eyebrow Low Setedness":[0.45,0.9],"Eye Aspect Ratio":[2.8,3.3],"Eyebrow Tilt":[10.5,15.0],"Neck Width":[74.0,80.0],"Cheekbone height":[84.0,101.0],"Mouth Corner Position":[0.0,4.0],"Nose Tip Position":[0.0,3.0],"Brow Length to Face Width Ratio":[0.65,0.72],"Upper Forehead Slope":[7.0,9.0],"Orbital Vector":[1.0,10.0],"Anterior Facial Depth":[64.5,67.5],"Nasofacial Angle":[31.0,35.0],"Nasofrontal Angle":[139.0,151.0],"Holdaway H Line":[-0.5,0.9],"Frankfort-tip Angle":[40.0,46.0],"Mentolabial Angle":[116.0,132.0],"Nasomental Angle":[126.0,131.0],"Z Angle":[76.0,80.0],"Nasolabial Angle":[101.0,118.0],"Nose Tip Rotation Angle":[20.5,30.5],"Submental Cervical Angle":[94.0,106.0],"Browridge Inclination Angle":[13.0,20.0],"Nasal Tip Angle":[126.5,136.5],"Interior Midface Projection Angle":[53.0,60.0],"Facial Convexity (Glabella)":[168.0,173.0],"Facial Convexity (Nasion)":[161.0,164.0],"Total Facial Convexity":[141.0,148.0],"Nasal Projection":[0.55,0.62],"Nasal W to H ratio":[0.75,0.91],"Upper Lip E-Line Position":[0.5,5.1],"Lower Lip E-Line Position":[0.4,3.7],"Upper Lip S-Line Position":[-1.1,0.7],"Lower Lip S-Line Position":[-1.1,0.7],"Upper Lip Burstone Line":[-5.8,-2.4],"Lower Lip Burstone Line":[-3.9,-1.5],"Gonial Angle":[118.0,124.0],"Mandibular Plane Angle":[16.0,23.0],"Ramus to Mandible Ratio":[0.55,0.68],"Gonion to mouth line":[15.0,45.0],"Recession relative to frankfort plane":[1.5,15.0],"Facial Depth to Height Ratio":[1.3,1.44]},"eastasian":{"Lower Third Proportion":[31.6,34.1],"Mouth width to nose width ratio":[1.48,1.56],"Nose Bridge to Nose Width":[2.16,2.24],"Eyebrow Tilt":[10.5,15.0],"Face Width to Height Ratio":[1.91,1.95],"Lower Lip to Upper Lip Ratio":[1.65,1.95],"Eye Aspect Ratio":[2.7,3.2],"Lower Third":[29.6,32.7],"Jaw Slope":[142.0,144.5],"Ear Protrusion Ratio":[8.0,12.0],"Brow Length to Face Width Ratio":[0.65,0.72],"Lateral Canthal Tilt":[8.5,10.2],"Middle Third":[32.9,34.9],"Chin to philtrum ratio":[2.1,2.4],"Top Third":[31.5,33.5],"Eye Separation Ratio":[46.3,47.4],"Midface Ratio":[1.03,1.06],"Ear Protrusion Angle":[10.0,11.5],"Interpupillary-Mouth Width Ratio":[0.7,0.74],"Total Facial Width to Height Ratio":[1.32,1.35],"One Eye Apart Test":[1.13,1.18],"Deviation of IAA(Ipsilateral alar angle) & JFA(Jaw frontal angle)":[0.0,2.5],"Bigonial width":[84.0,88.0],"Jaw Frontal Angle":[87.5,93.5],"Ipsilateral Alar Angle":[85.5,91.5],"Eyebrow Low Setedness":[0.85,1.3],"Neck Width":[74.0,80.0],"Bitemporal Width":[80.5,86.5],"Cheekbone height":[84.0,101.0],"Intercanthal-Nasal Width Ratio":[0.9,1.02],"Mouth Corner Position":[0.0,4.0],"Nose Tip Position":[0.0,3.0],"Cupid's Bow Depth":[2.3,4.0],"Gonion to mouth line":[15.0,45.0],"Upper Lip S-Line Position":[-2.1,-0.3],"Z Angle":[76.0,80.0],"Lower Lip S-Line Position":[-2.1,-0.3],"Upper Forehead Slope":[7.0,9.0],"Lower Lip E-Line Position":[-0.6,2.7],"Recession relative to frankfort plane":[1.5,15.0],"Nasomental Angle":[127.0,132.0],"Nasofacial Angle":[30.0,34.0],"Upper Lip Burstone Line":[-6.8,-3.4],"Orbital Vector":[1.0,10.0],"Lower Lip Burstone Line":[-4.9,-2.5],"Facial Depth to Height Ratio":[1.28,1.42],"Mandibular Plane Angle":[17.0,24.0],"Ramus to Mandible Ratio":[0.55,0.68],"Upper Lip E-Line Position":[-0.5,4.1],"Anterior Facial Depth":[68.5,71.5],"Frankfort-tip Angle":[40.0,46.0],"Nasofrontal Angle":[143.2,155.2],"Nasolabial Angle":[96.0,113.0],"Nasal W to H ratio":[0.65,0.81],"Submental Cervical Angle":[94.0,106.0],"Browridge Inclination Angle":[13.0,20.0],"Nasal Tip Angle":[129.5,139.5],"Facial Convexity (Glabella)":[169.0,174.0],"Facial Convexity (Nasion)":[162.0,165.0],"Total Facial Convexity":[143.0,150.0],"Nasal Projection":[0.5,0.57],"Holdaway H Line":[-1.5,-0.1],"Gonial Angle":[120.0,126.0],"Mentolabial Angle":[120.0,136.0],"Nose Tip Rotation Angle":[20.5,30.5],"Interior Midface Projection Angle":[57.0,64.0]},"southasian":{"Nose Bridge to Nose Width":[2.16,2.24],"Face Width to Height Ratio":[1.94,1.98],"Total Facial Width to Height Ratio":[1.31,1.34],"Eye Aspect Ratio":[2.8,3.3],"Jaw Slope":[142.0,144.5],"Lower Lip to Upper Lip Ratio":[1.55,1.85],"Cupid's Bow Depth":[2.3,4.0],"Ipsilateral Alar Angle":[87.5,93.5],"Ear Protrusion Angle":[10.0,11.5],"Cheekbone height":[84.0,101.0],"Interpupillary-Mouth Width Ratio":[0.75,0.79],"Midface Ratio":[1.04,1.07],"Jaw Frontal Angle":[87.5,93.5],"Neck Width":[74.0,80.0],"Mouth Corner Position":[0.0,4.0],"Chin to philtrum ratio":[2.1,2.4],"Eyebrow Tilt":[10.5,15.0],"Top Third":[31.1,33.1],"Middle Third":[32.2,34.2],"Lower Third":[30.1,33.2],"Bigonial width":[84.0,88.0],"Lower Third Proportion":[31.6,34.1],"Eye Separation Ratio":[46.4,47.5],"One Eye Apart Test":[0.98,1.03],"Mouth width to nose width ratio":[1.49,1.57],"Lateral Canthal Tilt":[6.8,8.5],"Deviation of IAA(Ipsilateral alar angle) & JFA(Jaw frontal angle)":[0.0,2.5],"Eyebrow Low Setedness":[0.45,0.9],"Bitemporal Width":[77.5,83.5],"Intercanthal-Nasal Width Ratio":[0.97,1.09],"Ear Protrusion Ratio":[8.0,12.0],"Nose Tip Position":[0.0,3.0],"Brow Length to Face Width Ratio":[0.65,0.72],"Nasofrontal Angle":[141.0,153.0],"Interior Midface Projection Angle":[53.0,60.0],"Z Angle":[76.0,80.0],"Mentolabial Angle":[114.0,130.0],"Anterior Facial Depth":[64.5,67.5],"Nasal Projection":[0.55,0.62],"Recession relative to frankfort plane":[1.5,15.0],"Upper Forehead Slope":[7.0,9.0],"Total Facial Convexity":[140.5,147.5],"Nasofacial Angle":[31.0,35.0],"Nasomental Angle":[126.0,131.0],"Upper Lip S-Line Position":[-2.1,-0.3],"Nasolabial Angle":[98.0,115.0],"Orbital Vector":[1.0,10.0],"Holdaway H Line":[-0.5,0.9],"Browridge Inclination Angle":[13.0,20.0],"Nasal Tip Angle":[126.5,136.5],"Facial Convexity (Glabella)":[167.5,172.5],"Facial Convexity (Nasion)":[160.5,163.5],"Nasal W to H ratio":[0.75,0.91],"Upper Lip E-Line Position":[-0.5,4.1],"Lower Lip E-Line Position":[-0.6,2.7],"Lower Lip S-Line Position":[-2.1,-0.3],"Upper Lip Burstone Line":[-6.8,-3.4],"Lower Lip Burstone Line":[-4.9,-2.5],"Gonial Angle":[118.0,124.0],"Mandibular Plane Angle":[16.0,23.0],"Ramus to Mandible Ratio":[0.55,0.68],"Submental Cervical Angle":[94.0,106.0],"Gonion to mouth line":[15.0,45.0],"Nose Tip Rotation Angle":[20.5,30.5],"Frankfort-tip Angle":[40.0,46.0],"Facial Depth to Height Ratio":[1.28,1.42]},"middleeast":{"Nose Bridge to Nose Width":[2.16,2.24],"Lower Third Proportion":[31.5,34.0],"Total Facial Width to Height Ratio":[1.32,1.35],"Face Width to Height Ratio":[1.94,1.98],"Deviation of IAA(Ipsilateral alar angle) & JFA(Jaw frontal angle)":[0.0,2.5],"Nose Tip Position":[1.0,4.0],"One Eye Apart Test":[0.97,1.02],"Cheekbone height":[84.0,101.0],"Lower Third":[29.8,32.9],"Cupid's Bow Depth":[2.3,4.0],"Lower Lip to Upper Lip Ratio":[1.55,1.85],"Interpupillary-Mouth Width Ratio":[0.74,0.78],"Ipsilateral Alar Angle":[87.5,93.5],"Neck Width":[74.0,80.0],"Eyebrow Low Setedness":[0.45,0.9],"Lateral Canthal Tilt":[6.8,8.5],"Middle Third":[32.8,34.8],"Top Third":[31.2,33.2],"Bigonial width":[84.0,88.0],"Jaw Slope":[142.0,144.5],"Brow Length to Face Width Ratio":[0.65,0.72],"Eye Separation Ratio":[46.4,47.5],"Mouth width to nose width ratio":[1.5,1.58],"Chin to philtrum ratio":[2.1,2.4],"Midface Ratio":[1.03,1.06],"Jaw Frontal Angle":[87.5,93.5],"Eye Aspect Ratio":[2.8,3.3],"Eyebrow Tilt":[10.5,15.0],"Bitemporal Width":[80.5,86.5],"Intercanthal-Nasal Width Ratio":[0.96,1.07],"Ear Protrusion Angle":[10.0,11.5],"Ear Protrusion Ratio":[8.0,12.0],"Mouth Corner Position":[0.0,4.0],"Browridge Inclination Angle":[13.0,20.0],"Upper Lip S-Line Position":[-1.1,0.7],"Gonial Angle":[118.0,124.0],"Mentolabial Angle":[116.0,132.0],"Facial Depth to Height Ratio":[1.3,1.44],"Nasofacial Angle":[31.0,35.0],"Nasal Projection":[0.57,0.65],"Nasomental Angle":[126.0,131.0],"Upper Forehead Slope":[7.0,9.0],"Facial Convexity (Glabella)":[167.0,172.0],"Anterior Facial Depth":[64.5,67.5],"Orbital Vector":[1.0,10.0],"Holdaway H Line":[-0.5,0.9],"Upper Lip Burstone Line":[-5.8,-2.4],"Nasofrontal Angle":[140.5,152.5],"Nasal Tip Angle":[123.5,133.5],"Nasolabial Angle":[97.0,114.0],"Facial Convexity (Nasion)":[160.5,163.5],"Total Facial Convexity":[140.0,147.0],"Nasal W to H ratio":[0.76,0.92],"Upper Lip E-Line Position":[0.5,5.1],"Lower Lip E-Line Position":[0.4,3.7],"Lower Lip S-Line Position":[-1.1,0.7],"Lower Lip Burstone Line":[-3.9,-1.5],"Mandibular Plane Angle":[16.0,23.0],"Ramus to Mandible Ratio":[0.55,0.68],"Submental Cervical Angle":[94.0,106.0],"Gonion to mouth line":[15.0,45.0],"Recession relative to frankfort plane":[1.5,15.0],"Nose Tip Rotation Angle":[20.5,30.5],"Frankfort-tip Angle":[38.5,44.5],"Interior Midface Projection Angle":[53.0,60.0],"Z Angle":[76.0,80.0]},"black":{"Face Width to Height Ratio":[1.98,2.02],"Intercanthal-Nasal Width Ratio":[1.14,1.26],"Mouth Corner Position":[0.0,4.0],"One Eye Apart Test":[1.04,1.09],"Jaw Slope":[142.0,144.5],"Middle Third":[31.8,33.8],"Ipsilateral Alar Angle":[88.5,94.5],"Eye Separation Ratio":[47.3,48.4],"Eye Aspect Ratio":[2.8,3.3],"Cupid's Bow Depth":[2.3,4.0],"Eyebrow Tilt":[10.5,15.0],"Ear Protrusion Angle":[10.0,11.5],"Lower Lip to Upper Lip Ratio":[1.35,1.65],"Jaw Frontal Angle":[87.5,93.5],"Chin to philtrum ratio":[2.15,2.45],"Neck Width":[74.0,80.0],"Interpupillary-Mouth Width Ratio":[0.8,0.84],"Mouth width to nose width ratio":[1.47,1.55],"Lateral Canthal Tilt":[7.8,9.5],"Midface Ratio":[1.09,1.12],"Top Third":[30.4,32.4],"Brow Length to Face Width Ratio":[0.65,0.72],"Lower Third":[30.6,33.7],"Total Facial Width to Height Ratio":[1.32,1.35],"Bigonial width":[84.0,88.0],"Lower Third Proportion":[32.0,34.5],"Deviation of IAA(Ipsilateral alar angle) & JFA(Jaw frontal angle)":[0.0,2.5],"Eyebrow Low Setedness":[0.45,0.9],"Bitemporal Width":[80.5,86.5],"Cheekbone height":[84.0,101.0],"Ear Protrusion Ratio":[8.0,12.0],"Nose Tip Position":[0.0,3.0],"Nose Bridge to Nose Width":[2.16,2.24],"Gonial Angle":[118.0,124.0],"Upper Forehead Slope":[7.0,9.0],"Browridge Inclination Angle":[13.0,20.0],"Upper Lip S-Line Position":[-5.1,-3.3],"Frankfort-tip Angle":[47.0,53.0],"Z Angle":[76.0,80.0],"Nose Tip Rotation Angle":[27.5,37.5],"Upper Lip Burstone Line":[-9.8,-6.4],"Recession relative to frankfort plane":[1.5,15.0],"Facial Depth to Height Ratio":[1.36,1.5],"Lower Lip Burstone Line":[-7.9,-5.5],"Gonion to mouth line":[15.0,45.0],"Nasal Projection":[0.49,0.56],"Lower Lip S-Line Position":[-5.1,-3.3],"Mandibular Plane Angle":[16.0,23.0],"Total Facial Convexity":[143.0,150.0],"Facial Convexity (Glabella)":[166.0,171.0],"Orbital Vector":[1.0,10.0],"Mentolabial Angle":[118.0,134.0],"Facial Convexity (Nasion)":[160.0,163.0],"Anterior Facial Depth":[63.5,66.5],"Nasofrontal Angle":[136.0,148.0],"Nasal Tip Angle":[128.5,138.5],"Nasolabial Angle":[89.0,106.0],"Nasal W to H ratio":[0.78,0.94],"Upper Lip E-Line Position":[-2.5,2.1],"Lower Lip E-Line Position":[-2.6,0.7],"Holdaway H Line":[-3.0,-1.6],"Nasomental Angle":[127.0,132.0],"Nasofacial Angle":[30.0,34.0],"Ramus to Mandible Ratio":[0.55,0.68],"Submental Cervical Angle":[94.0,106.0],"Interior Midface Projection Angle":[53.0,60.0]},"latino":{"Nose Bridge to Nose Width":[2.16,2.24],"Top Third":[31.0,33.0],"Lateral Canthal Tilt":[6.9,8.6],"Ear Protrusion Angle":[10.0,11.5],"Ear Protrusion Ratio":[8.0,12.0],"Ipsilateral Alar Angle":[87.5,93.5],"Deviation of IAA(Ipsilateral alar angle) & JFA(Jaw frontal angle)":[0.0,2.5],"Jaw Slope":[142.0,144.5],"Eye Aspect Ratio":[2.8,3.3],"Eyebrow Low Setedness":[0.45,0.9],"Face Width to Height Ratio":[1.94,1.98],"Total Facial Width to Height Ratio":[1.32,1.35],"Chin to philtrum ratio":[2.1,2.4],"Mouth width to nose width ratio":[1.53,1.61],"Lower Lip to Upper Lip Ratio":[1.58,1.88],"One Eye Apart Test":[0.98,1.03],"Eyebrow Tilt":[10.5,15.0],"Interpupillary-Mouth Width Ratio":[0.75,0.79],"Middle Third":[32.4,34.4],"Lower Third":[30.0,33.1],"Bigonial width":[84.3,88.3],"Lower Third Proportion":[31.6,34.1],"Eye Separation Ratio":[46.4,47.5],"Midface Ratio":[1.04,1.07],"Jaw Frontal Angle":[87.5,93.5],"Neck Width":[74.0,80.0],"Bitemporal Width":[80.5,86.5],"Cheekbone height":[84.0,101.0],"Intercanthal-Nasal Width Ratio":[0.94,1.06],"Mouth Corner Position":[0.0,4.0],"Nose Tip Position":[0.5,3.5],"Cupid's Bow Depth":[2.3,4.0],"Brow Length to Face Width Ratio":[0.65,0.72],"Gonial Angle":[118.0,124.0],"Nasal Projection":[0.52,0.6],"Facial Depth to Height Ratio":[1.3,1.44],"Nasofrontal Angle":[139.0,151.0],"Submental Cervical Angle":[94.0,106.0],"Facial Convexity (Glabella)":[167.0,172.0],"Anterior Facial Depth":[64.5,67.5],"Mentolabial Angle":[116.0,132.0],"Facial Convexity (Nasion)":[160.0,163.0],"Nose Tip Rotation Angle":[19.5,29.5],"Nasal W to H ratio":[0.73,0.88],"Gonion to mouth line":[15.0,45.0],"Total Facial Convexity":[141.5,148.5],"Frankfort-tip Angle":[39.0,45.0],"Z Angle":[76.0,80.0],"Nasomental Angle":[126.0,131.0],"Nasal Tip Angle":[126.5,136.5],"Browridge Inclination Angle":[13.0,20.0],"Nasolabial Angle":[103.0,120.0],"Upper Lip E-Line Position":[0.0,4.6],"Lower Lip E-Line Position":[-0.1,3.2],"Holdaway H Line":[-1.5,-0.1],"Upper Lip S-Line Position":[-1.6,0.2],"Lower Lip S-Line Position":[-1.6,0.2],"Upper Lip Burstone Line":[-6.3,-2.9],"Lower Lip Burstone Line":[-4.9,-2.5],"Nasofacial Angle":[31.0,35.0],"Mandibular Plane Angle":[16.0,23.0],"Ramus to Mandible Ratio":[0.55,0.68],"Recession relative to frankfort plane":[1.5,15.0],"Orbital Vector":[1.0,10.0],"Interior Midface Projection Angle":[53.0,60.0],"Upper Forehead Slope":[7.0,9.0]},"northafrican":{"Bitemporal Width":[80.5,86.5],"Mouth width to nose width ratio":[1.52,1.6],"Deviation of IAA(Ipsilateral alar angle) & JFA(Jaw frontal angle)":[0.0,2.5],"Total Facial Width to Height Ratio":[1.32,1.35],"Intercanthal-Nasal Width Ratio":[0.94,1.06],"Lower Third":[30.0,33.1],"Nose Bridge to Nose Width":[2.16,2.24],"Jaw Frontal Angle":[87.5,93.5],"Ear Protrusion Angle":[10.0,11.5],"Eye Separation Ratio":[46.4,47.5],"Face Width to Height Ratio":[1.94,1.98],"Cupid's Bow Depth":[2.3,4.0],"Jaw Slope":[142.0,144.5],"Ear Protrusion Ratio":[8.0,12.0],"Interpupillary-Mouth Width Ratio":[0.75,0.79],"Lower Lip to Upper Lip Ratio":[1.55,1.85],"Midface Ratio":[1.04,1.07],"Top Third":[31.0,33.0],"Lower Third Proportion":[31.6,34.1],"Middle Third":[32.4,34.4],"Bigonial width":[84.0,88.0],"One Eye Apart Test":[0.98,1.03],"Chin to philtrum ratio":[2.1,2.4],"Lateral Canthal Tilt":[6.8,8.5],"Ipsilateral Alar Angle":[87.5,93.5],"Eyebrow Low Setedness":[0.45,0.9],"Eye Aspect Ratio":[2.8,3.3],"Eyebrow Tilt":[10.5,15.0],"Neck Width":[74.0,80.0],"Cheekbone height":[84.0,101.0],"Mouth Corner Position":[0.0,4.0],"Nose Tip Position":[0.0,3.0],"Brow Length to Face Width Ratio":[0.65,0.72],"Upper Forehead Slope":[7.0,9.0],"Orbital Vector":[1.0,10.0],"Anterior Facial Depth":[64.5,67.5],"Nasofacial Angle":[31.0,35.0],"Nasofrontal Angle":[139.0,151.0],"Holdaway H Line":[-0.5,0.9],"Frankfort-tip Angle":[40.0,46.0],"Mentolabial Angle":[116.0,132.0],"Nasomental Angle":[126.0,131.0],"Z Angle":[76.0,80.0],"Nasolabial Angle":[101.0,118.0],"Nose Tip Rotation Angle":[20.5,30.5],"Submental Cervical Angle":[94.0,106.0],"Browridge Inclination Angle":[13.0,20.0],"Nasal Tip Angle":[126.5,136.5],"Interior Midface Projection Angle":[53.0,60.0],"Facial Convexity (Glabella)":[168.0,173.0],"Facial Convexity (Nasion)":[161.0,164.0],"Total Facial Convexity":[141.0,148.0],"Nasal Projection":[0.55,0.62],"Nasal W to H ratio":[0.75,0.91],"Upper Lip E-Line Position":[0.5,5.1],"Lower Lip E-Line Position":[0.4,3.7],"Upper Lip S-Line Position":[-1.1,0.7],"Lower Lip S-Line Position":[-1.1,0.7],"Upper Lip Burstone Line":[-5.8,-2.4],"Lower Lip Burstone Line":[-3.9,-1.5],"Gonial Angle":[118.0,124.0],"Mandibular Plane Angle":[16.0,23.0],"Ramus to Mandible Ratio":[0.55,0.68],"Gonion to mouth line":[15.0,45.0],"Recession relative to frankfort plane":[1.5,15.0],"Facial Depth to Height Ratio":[1.3,1.44]},"pacific":{"Bitemporal Width":[80.5,86.5],"Mouth width to nose width ratio":[1.52,1.6],"Deviation of IAA(Ipsilateral alar angle) & JFA(Jaw frontal angle)":[0.0,2.5],"Total Facial Width to Height Ratio":[1.32,1.35],"Intercanthal-Nasal Width Ratio":[0.94,1.06],"Lower Third":[30.0,33.1],"Nose Bridge to Nose Width":[2.16,2.24],"Jaw Frontal Angle":[87.5,93.5],"Ear Protrusion Angle":[10.0,11.5],"Eye Separation Ratio":[46.4,47.5],"Face Width to Height Ratio":[1.94,1.98],"Cupid's Bow Depth":[2.3,4.0],"Jaw Slope":[142.0,144.5],"Ear Protrusion Ratio":[8.0,12.0],"Interpupillary-Mouth Width Ratio":[0.75,0.79],"Lower Lip to Upper Lip Ratio":[1.55,1.85],"Midface Ratio":[1.04,1.07],"Top Third":[31.0,33.0],"Lower Third Proportion":[31.6,34.1],"Middle Third":[32.4,34.4],"Bigonial width":[84.0,88.0],"One Eye Apart Test":[0.98,1.03],"Chin to philtrum ratio":[2.1,2.4],"Lateral Canthal Tilt":[6.8,8.5],"Ipsilateral Alar Angle":[87.5,93.5],"Eyebrow Low Setedness":[0.45,0.9],"Eye Aspect Ratio":[2.8,3.3],"Eyebrow Tilt":[10.5,15.0],"Neck Width":[74.0,80.0],"Cheekbone height":[84.0,101.0],"Mouth Corner Position":[0.0,4.0],"Nose Tip Position":[0.0,3.0],"Brow Length to Face Width Ratio":[0.65,0.72],"Upper Forehead Slope":[7.0,9.0],"Orbital Vector":[1.0,10.0],"Anterior Facial Depth":[64.5,67.5],"Nasofacial Angle":[31.0,35.0],"Nasofrontal Angle":[139.0,151.0],"Holdaway H Line":[-0.5,0.9],"Frankfort-tip Angle":[40.0,46.0],"Mentolabial Angle":[116.0,132.0],"Nasomental Angle":[126.0,131.0],"Z Angle":[76.0,80.0],"Nasolabial Angle":[101.0,118.0],"Nose Tip Rotation Angle":[20.5,30.5],"Submental Cervical Angle":[94.0,106.0],"Browridge Inclination Angle":[13.0,20.0],"Nasal Tip Angle":[126.5,136.5],"Interior Midface Projection Angle":[53.0,60.0],"Facial Convexity (Glabella)":[168.0,173.0],"Facial Convexity (Nasion)":[161.0,164.0],"Total Facial Convexity":[141.0,148.0],"Nasal Projection":[0.55,0.62],"Nasal W to H ratio":[0.75,0.91],"Upper Lip E-Line Position":[0.5,5.1],"Lower Lip E-Line Position":[0.4,3.7],"Upper Lip S-Line Position":[-1.1,0.7],"Lower Lip S-Line Position":[-1.1,0.7],"Upper Lip Burstone Line":[-5.8,-2.4],"Lower Lip Burstone Line":[-3.9,-1.5],"Gonial Angle":[118.0,124.0],"Mandibular Plane Angle":[16.0,23.0],"Ramus to Mandible Ratio":[0.55,0.68],"Gonion to mouth line":[15.0,45.0],"Recession relative to frankfort plane":[1.5,15.0],"Facial Depth to Height Ratio":[1.3,1.44]}}};
+const FQ_CURVE={"Ear Protrusion Ratio":[2.4491,0.958],"Ear Protrusion Angle":[4.4105,1.263],"Eyebrow Tilt":[3.8696,1.78],"Nose Bridge to Nose Width":[0.2217,1.471],"Intercanthal-Nasal Width Ratio":[0.1262,1.441],"Top Third":[3.0906,2.171],"Lateral Canthal Tilt":[2.971,1.529],"Face Width to Height Ratio":[0.1271,1.941],"Eye Separation Ratio":[2.3407,1.619],"Cheekbone height":[8.3847,1.525],"Lower Lip to Upper Lip Ratio":[0.5196,1.674],"Midface Ratio":[0.0989,1.874],"Interpupillary-Mouth Width Ratio":[0.1005,2.053],"Ipsilateral Alar Angle":[5.1101,1.934],"Mouth Corner Position":[1.4792,1.169],"Deviation of IAA & JFA":[5.3271,1.529],"Brow Length to Face Width Ratio":[0.0853,1.648],"Lower Third Proportion":[1.3209,1.653],"Jaw Slope":[6.3808,1.482],"Middle Third":[2.667,1.855],"Lower Third":[1.9292,1.962],"Total Facial Width to Height Ratio":[0.0562,1.363],"Bigonial width":[5.8909,1.619],"One Eye Apart Test":[0.0842,1.897],"Mouth width to nose width ratio":[0.0914,1.928],"Chin to philtrum ratio":[0.3411,2.011],"Jaw Frontal Angle":[8.7304,1.789],"Eyebrow Low Setedness":[0.5743,1.664],"Eye Aspect Ratio":[0.439,1.727],"Neck Width":[7.0031,2.052],"Bitemporal Width":[4.555,1.71],"Nose Tip Position":[1.256,1.65],"Cupid's Bow Depth":[1.2011,1.165],"Upper Forehead Slope":[3.9144,1.7],"Submental Cervical Angle":[11.086,1.757],"Mentolabial Angle":[15.5182,2.062],"Upper Lip S-Line Position":[1.2502,1.239],"Nasal Projection":[0.1231,1.875],"Holdaway H Line":[1.5618,1.383],"Recession relative to frankfort plane":[6.7114,1.872],"Ramus to Mandible Ratio":[0.1162,1.983],"Orbital Vector":[4.3345,2.452],"Facial Convexity (Glabella)":[5.2411,2.072],"Browridge Inclination Angle":[4.401,2.07],"Nasofrontal Angle":[9.3655,1.628],"Nasal Tip Angle":[7.4409,1.949],"Nasolabial Angle":[10.9037,2.53],"Facial Convexity (Nasion)":[4.9417,1.925],"Total Facial Convexity":[6.5292,2.104],"Nasal W to H ratio":[0.1508,2.04],"Upper Lip E-Line Position":[1.5744,1.648],"Lower Lip E-Line Position":[1.5298,1.306],"Lower Lip S-Line Position":[1.262,1.232],"Upper Lip Burstone Line":[1.2523,1.596],"Lower Lip Burstone Line":[1.2917,1.383],"Nasomental Angle":[5.1453,1.611],"Nasofacial Angle":[3.5814,2.152],"Gonial Angle":[6.875,1.692],"Mandibular Plane Angle":[5.1159,1.354],"Gonion to mouth line":[8.2427,2.084],"Nose Tip Rotation Angle":[7.4192,2.001],"Frankfort-tip Angle":[7.4829,1.951],"Facial Depth to Height Ratio":[0.1001,1.703],"Anterior Facial Depth":[9.128,1.674],"Interior Midface Projection Angle":[6.9459,1.627],"Z Angle":[5.5638,1.476],"Deviation of IAA(Ipsilateral alar angle) & JFA(Jaw frontal angle)":[5.1917,1.475]};
+const FQ_W={"front":{"Bigonial width":0.0639,"Bitemporal Width":0.0343,"Brow Length to Face Width Ratio":0.0434,"Cheekbone height":0.0759,"Chin to philtrum ratio":0.0594,"Cupid's Bow Depth":0.0086,"Deviation of IAA & JFA":0.0519,"Deviation of IAA(Ipsilateral alar angle) & JFA(Jaw frontal angle)":0.0593,"Ear Protrusion Angle":0.0684,"Ear Protrusion Ratio":0.0127,"Eye Aspect Ratio":0.0805,"Eye Separation Ratio":0.1708,"Eyebrow Low Setedness":0.0721,"Eyebrow Tilt":0.04,"Face Width to Height Ratio":0.1536,"Intercanthal-Nasal Width Ratio":0.043,"Interpupillary-Mouth Width Ratio":0.0199,"Ipsilateral Alar Angle":0.0132,"Jaw Frontal Angle":0.082,"Jaw Slope":0.0487,"Lateral Canthal Tilt":0.1547,"Lower Lip to Upper Lip Ratio":0.0459,"Lower Third":0.0557,"Lower Third Proportion":0.0428,"Middle Third":0.0489,"Midface Ratio":0.0651,"Mouth Corner Position":0.0248,"Mouth width to nose width ratio":0.0568,"Neck Width":0.0793,"Nose Bridge to Nose Width":0.0166,"Nose Tip Position":0.029,"One Eye Apart Test":0.0669,"Top Third":0.0443,"Total Facial Width to Height Ratio":0.1274},"side":{"Anterior Facial Depth":0.0898,"Browridge Inclination Angle":0.0401,"Facial Convexity (Glabella)":0.1153,"Facial Convexity (Nasion)":0.0312,"Facial Depth to Height Ratio":0.0677,"Frankfort-tip Angle":0.0166,"Gonial Angle":0.1147,"Gonion to mouth line":0.0623,"Holdaway H Line":0.0264,"Interior Midface Projection Angle":0.0719,"Lower Lip Burstone Line":0.0309,"Lower Lip E-Line Position":0.0127,"Lower Lip S-Line Position":0.0206,"Mandibular Plane Angle":0.1147,"Mentolabial Angle":0.0451,"Nasal Projection":0.0674,"Nasal Tip Angle":0.046,"Nasal W to H ratio":0.0668,"Nasofacial Angle":0.0728,"Nasofrontal Angle":0.1192,"Nasolabial Angle":0.0709,"Nasomental Angle":0.0721,"Nose Tip Rotation Angle":0.0277,"Orbital Vector":0.0518,"Ramus to Mandible Ratio":0.0734,"Recession relative to frankfort plane":0.1217,"Submental Cervical Angle":0.1164,"Total Facial Convexity":0.066,"Upper Forehead Slope":0.0426,"Upper Lip Burstone Line":0.0218,"Upper Lip E-Line Position":0.0284,"Upper Lip S-Line Position":0.0066,"Z Angle":0.0665}};
+
+const fqI=(name)=>{const R=(FQ_RANGES[st.sex==='m'?'male':'female'][st.eth]||FQ_RANGES[st.sex==='m'?'male':'female'].default)[name]||FQ_RANGES[st.sex==='m'?'male':'female'].default[name];if(!R)return null;const c=FQ_CURVE[name]||[Math.max(.05,(R[1]-R[0])),2];return{lo:R[0],hi:R[1],t:c[0],e:c[1]}};
+const ANG=['jfa','jsl','big','chh','ga','mpa','cp','sca'],DIM=['fwhr','lct','bt','bls','ear','chp','big','nf','iaa','tfh'];
+function mk(id,name,fq,v,u,dp,uses,side){const ideal=fqI(fq);if(!ideal||v==null||!isFinite(v))return null;const pil=['Harmony'];if(ANG.includes(id))pil.push('Angularity');if(DIM.includes(id))pil.push('Dimorphism');return{id,name,fq,v,u,dp,uses,ideal,pil,side:side?1:0}}
+// Definitions follow FaceIQ's published ratio guides ("Calculation" lines).
+function frontMetrics(F){
+  const p=F.pts;if(!p.pupilR||!p.pupilL)return[];
+  const W=Math.abs(p.zygL[0]-p.zygR[0]),ipd=Math.abs(p.pupilL[0]-p.pupilR[0]);
+  const brow=p.browLine[1],H=p.menton[1]-p.trichion[1],pm=avg(p.pupilR[1],p.pupilL[1]),mm=190/H,seam=avg(p.stomion[1],p.stomLow[1]);
+  const ewR=d(p.exR,p.enR),ewL=d(p.exL,p.enL),ehR=p.eyeBotR[1]-p.eyeTopR[1],ehL=p.eyeBotL[1]-p.eyeTopL[1];
+  const tiltR=deg(Math.atan2(p.enR[1]-p.exR[1],Math.abs(p.enR[0]-p.exR[0]))),tiltL=deg(Math.atan2(p.enL[1]-p.exL[1],Math.abs(p.exL[0]-p.enL[0])));
+  const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+  const inR=mid(p.browInR,p.browInLowR),inL=mid(p.browInL,p.browInLowL),arR=mid(p.browArchR,p.browLowR),arL=mid(p.browArchL,p.browLowL);
+  const btR=deg(Math.atan2(inR[1]-arR[1],Math.abs(inR[0]-arR[0]))),btL=deg(Math.atan2(inL[1]-arL[1],Math.abs(arL[0]-inL[0])));
+  const vR=[p.chinBR[0]-p.goR[0],p.chinBR[1]-p.goR[1]],vL=[p.chinBL[0]-p.goL[0],p.chinBL[1]-p.goL[1]];
+  const jfa=180-deg(Math.acos(Math.max(-1,Math.min(1,(vR[0]*vL[0]+vR[1]*vL[1])/(Math.hypot(...vR)*Math.hypot(...vL))))));
+  const iaa=angAt(p.subnasale,p.hoodR,p.hoodL);
+  const mx=avg(...['glabella','nasion','subnasale','lipTop','menton'].map(k=>p[k][0]));
+  const pairs=[['exR','exL'],['enR','enL'],['browOutR','browOutL'],['browInR','browInL'],['zygR','zygL'],['goR','goL'],['mouthR','mouthL'],['alarR','alarL'],['pupilR','pupilL'],['tempR','tempL']];
+  const asym=avg(...pairs.map(([a,b])=>Math.hypot((mx-p[a][0])-(p[b][0]-mx),p[a][1]-p[b][1])))/W*100;
+  F.mmPerPx=mm;F.lowerFaceMM=(p.menton[1]-p.subnasale[1])*mm;
+  const out=[
+    mk('t1','Upper third','Top Third',(brow-p.trichion[1])/H*100,'%',1,['trichion','browLine']),
+    mk('t2','Middle third','Middle Third',(p.subnasale[1]-brow)/H*100,'%',1,['browLine','subnasale']),
+    mk('t3','Lower third','Lower Third',(p.menton[1]-p.subnasale[1])/H*100,'%',1,['subnasale','menton']),
+    mk('fwhr','Face width to height (FWHR)','Face Width to Height Ratio',W/(p.lipTop[1]-brow),'×',2,['zygR','zygL','browLine','lipTop']),
+    mk('tfh','Total facial width to height','Total Facial Width to Height Ratio',H/W,'×',2,['trichion','menton','zygR','zygL']),
+    mk('mid','Midface ratio','Midface Ratio',ipd/(p.lipTop[1]-pm),'×',2,['pupilR','pupilL','lipTop']),
+    mk('btw','Bitemporal width','Bitemporal Width',Math.abs(p.tempL[0]-p.tempR[0])/W*100,'%',1,['tempR','tempL','zygR','zygL']),
+    mk('chh','Cheekbone height','Cheekbone height',(p.lipTop[1]-avg(p.zygR[1],p.zygL[1]))/(p.lipTop[1]-pm)*100,'%',1,['zygR','zygL','lipTop','pupilR']),
+    mk('esr','Eye separation ratio','Eye Separation Ratio',ipd/W*100,'%',1,['pupilR','pupilL','zygR','zygL']),
+    mk('ear','Eye aspect ratio','Eye Aspect Ratio',avg(ewR/ehR,ewL/ehL),'×',2,['exR','enR','eyeTopR','eyeBotR']),
+    mk('oea','One-eye-apart test','One Eye Apart Test',d(p.enR,p.enL)/avg(d(p.enR,p.hoodR),d(p.enL,p.hoodL)),'×',2,['enR','enL','hoodR','hoodL']),
+    mk('lct','Lateral canthal tilt','Lateral Canthal Tilt',avg(tiltR,tiltL),'°',1,['exR','enR','enL','exL']),
+    mk('bt','Eyebrow tilt','Eyebrow Tilt',avg(btR,btL),'°',1,['browInR','browArchR','browInL','browArchL']),
+    mk('bls','Eyebrow low-setedness','Eyebrow Low Setedness',(pm-brow)/avg(ehR,ehL),'×',2,['browLine','pupilR','pupilL']),
+    mk('blw','Brow length to face width','Brow Length to Face Width Ratio',(Math.abs(p.browInR[0]-p.browOutR[0])+Math.abs(p.browOutL[0]-p.browInL[0]))/W,'×',2,['browInR','browOutR','browInL','browOutL']),
+    mk('ntp','Nose tip position','Nose Tip Position',(p.subnasale[1]-avg(p.nbaseR[1],p.nbaseL[1]))*mm,'mm',2,['subnasale','nbaseR','nbaseL']),
+    mk('nw','Intercanthal–nasal width','Intercanthal-Nasal Width Ratio',d(p.alarR,p.alarL)/d(p.enR,p.enL),'×',2,['alarR','alarL','enR','enL']),
+    mk('nbw','Nose bridge to nose width','Nose Bridge to Nose Width',d(p.alarR,p.alarL)/d(p.bridgeR,p.bridgeL),'×',2,['alarR','alarL','bridgeR','bridgeL']),
+    mk('iaa','Ipsilateral alar angle','Ipsilateral Alar Angle',iaa,'°',1,['hoodR','subnasale','hoodL']),
+    mk('jfa','Jaw frontal angle','Jaw Frontal Angle',jfa,'°',1,['goR','chinBR','chinBL','goL']),
+    mk('dev','Deviation of IAA & JFA','Deviation of IAA & JFA',Math.abs(iaa-jfa),'°',1,['hoodR','subnasale','hoodL','goR','chinBR']),
+    mk('lip','Lower to upper lip ratio','Lower Lip to Upper Lip Ratio',(p.lipBot[1]-seam)/(seam-p.lipTop[1]),'×',2,['lipTop','stomion','lipBot']),
+    mk('cbd',"Cupid's bow depth","Cupid's Bow Depth",(p.lipTop[1]-avg(p.cupR[1],p.cupL[1]))*mm,'mm',2,['cupR','lipTop','cupL']),
+    mk('mnw','Mouth to nose width','Mouth width to nose width ratio',d(p.mouthR,p.mouthL)/d(p.alarR,p.alarL),'×',2,['mouthR','mouthL','alarR','alarL']),
+    mk('mip','Interpupillary–mouth width','Interpupillary-Mouth Width Ratio',d(p.mouthR,p.mouthL)/ipd,'×',2,['mouthR','mouthL','pupilR','pupilL']),
+    mk('mcp','Mouth corner position','Mouth Corner Position',avg(seam-p.mouthR[1],seam-p.mouthL[1])*mm,'mm',2,['mouthR','stomion','mouthL']),
+    mk('chp','Chin to philtrum ratio','Chin to philtrum ratio',(p.menton[1]-p.lipBot[1])/(p.lipTop[1]-p.subnasale[1]),'×',2,['subnasale','lipTop','lipBot','menton']),
+    mk('jsl','Jaw slope','Jaw Slope',avg(angAt(p.goR,p.zygR,p.chinBR),angAt(p.goL,p.zygL,p.chinBL)),'°',1,['zygR','goR','chinBR']),
+    mk('big','Bigonial width','Bigonial width',Math.abs(p.goL[0]-p.goR[0])/W*100,'%',1,['goR','goL','zygR','zygL']),
+    mk('ltp','Lower third proportion','Lower Third Proportion',(seam-p.subnasale[1])/(p.menton[1]-p.subnasale[1])*100,'%',1,['subnasale','stomion','menton']),
+  ].filter(Boolean);
+  const own=(id,name,v,u,dp,lo,hi,t,uses)=>({id,name,v,u,dp,uses,ideal:{lo,hi,t,e:2},pil:['Features'],side:0});
+  out.push(own('sym','Facial asymmetry',asym,'%',1,0,1.5,1.5,pairs.flat()));
+  const sk=skin(F,W);if(sk)out.push(own('tex','Skin texture index',sk.tex,'',2,0,2.5,2,['cheekR','cheekL']),own('even','Skin tone unevenness',sk.even,'',1,0,6,5,['cheekR','cheekL']));
+  return out;
+}
+function sideMetrics(S){
+  const p0=S.pts;if(SIDE.some(([k])=>!p0[k]))return[];
+  const f=Math.sign(p0.pronasale[0]-p0.tragus[0])||1;
+  // level to the Frankfort plane (ear -> lower eye socket horizontal) and mirror so the face points to +x, like FaceIQ
+  const a=Math.atan2(p0.orbitale[1]-p0.tragus[1],p0.orbitale[0]-p0.tragus[0]),ang=f>0?-a:-(a-Math.PI),c=Math.cos(ang),s=Math.sin(ang);
+  const p={};for(const k in p0)p[k]=[p0[k][0]*c-p0[k][1]*s,p0[k][0]*s+p0[k][1]*c];
+  if(p.orbitale[0]<p.tragus[0])for(const k in p)p[k]=[-p[k][0],p[k][1]];
+  const est=S.est||new Set();
+  const mm=!est.has('trichion')?190/d(p.trichion,p.menton):(st.F&&st.F.lowerFaceMM?st.F.lowerFaceMM:(st.sex==='m'?66:61))/d(p.subnasale,p.menton);
+  // FaceIQ lip-line sign: positive = lip BEHIND the line
+  const line=(A,B,P)=>{const dx=B[0]-A[0],dy=B[1]-A[1];return((dx*(P[1]-A[1])-dy*(P[0]-A[0]))/Math.hypot(dx,dy))*mm};
+  // convexity: <180 when the middle point lies in front of the P1-P3 line
+  const conv=(A,V,B)=>{const g=angAt(V,A,B),t=(V[1]-A[1])/((B[1]-A[1])||1e-9),lx=A[0]+t*(B[0]-A[0]);return V[0]>=lx?g:360-g};
+  const hor=(A,B)=>Math.abs(deg(Math.atan2(B[1]-A[1],B[0]-A[0])));
+  const acuteV=(A,B)=>deg(Math.atan(Math.abs(B[0]-A[0])/Math.max(1e-9,Math.abs(B[1]-A[1]))));
+  const sm=[(p.subnasale[0]+p.pronasale[0])/2,(p.subnasale[1]+p.pronasale[1])/2];
+  const notch=[p.tragus[0],p.tragus[1]+.04*d(p.nasion,p.menton)];
+  const L2=[p.menton,p.gonion],Q=(()=>{const x=p.pogonion[0],t=(x-L2[0][0])/((L2[1][0]-L2[0][0])||1e-9);return[x,L2[0][1]+t*(L2[1][1]-L2[0][1])]})();
+  const rq=(()=>{const P=p.rhinion,T=p.pronasale,t=(p.nasion[1]-T[1])/((P[1]-T[1])||1e-9);return[T[0]+t*(P[0]-T[0]),p.nasion[1]]})();
+  let mpa=hor(p.gonion,p.menton);if(mpa>90)mpa=180-mpa;
+  let zA=deg(Math.atan2(p.pogonion[1]-p.labSup[1],p.labSup[0]-p.pogonion[0]));
+  const ftip=hor(p.subnasale,p.pronasale);
+  const x=(id,name,fq,v,u,dp,uses)=>mk(id,name,fq,v,u,dp,uses,1);
+  return[
+    x('bri','Browridge inclination','Browridge Inclination Angle',acuteV(p.glabella,p.trichion),'°',1,['trichion','glabella']),
+    x('nf','Nasofrontal angle','Nasofrontal Angle',angAt(p.nasion,p.glabella,p.supratip),'°',1,['glabella','nasion','supratip']),
+    x('ufs','Upper forehead slope','Upper Forehead Slope',angAt(p.glabella,p.trichion,p.forehead),'°',1,['trichion','forehead','glabella']),
+    x('cvn','Facial convexity (nasion)','Facial Convexity (Nasion)',conv(p.nasion,p.subnasale,p.pogonion),'°',1,['nasion','subnasale','pogonion']),
+    x('cvg','Facial convexity (glabella)','Facial Convexity (Glabella)',conv(p.glabella,p.subnasale,p.pogonion),'°',1,['glabella','subnasale','pogonion']),
+    x('tcv','Total facial convexity','Total Facial Convexity',conv(p.glabella,p.pronasale,p.pogonion),'°',1,['glabella','pronasale','pogonion']),
+    x('fdh','Facial depth to height','Facial Depth to Height Ratio',d(p.tragus,p.subnasale)/d(p.nasion,p.sulcus),'×',2,['tragus','subnasale','nasion','sulcus']),
+    x('imp','Interior midface projection','Interior Midface Projection Angle',deg(Math.atan(Math.abs(p.subalare[1]-p.canthus[1])/Math.max(1e-9,Math.abs(p.subalare[0]-p.canthus[0])))),'°',1,['canthus','subalare']),
+    x('za','Z angle','Z Angle',zA,'°',1,['pogonion','labSup','tragus','orbitale']),
+    x('afd','Anterior facial depth','Anterior Facial Depth',angAt(p.subalare,p.tragus,p.orbitale),'°',1,['tragus','subalare','orbitale']),
+    x('np','Nasal projection','Nasal Projection',Math.abs(p.pronasale[0]-p.subalare[0])/d(p.pronasale,rq),'×',2,['subalare','pronasale','rhinion','nasion']),
+    x('nta','Nasal tip angle','Nasal Tip Angle',angAt(p.pronasale,p.supratip,p.infratip),'°',1,['supratip','pronasale','infratip']),
+    x('ntr','Nose tip rotation','Nose Tip Rotation Angle',deg(Math.atan2(p.subnasale[1]-p.columella[1],p.columella[0]-p.subnasale[0])),'°',1,['subnasale','columella']),
+    x('nl','Nasolabial angle','Nasolabial Angle',angAt(p.subnasale,p.columella,p.labSup),'°',1,['columella','subnasale','labSup']),
+    x('nfa','Nasofacial angle','Nasofacial Angle',angAt(p.nasion,p.pronasale,p.pogonion),'°',1,['pronasale','nasion','pogonion']),
+    x('nma','Nasomental angle','Nasomental Angle',angAt(p.pronasale,p.nasion,p.pogonion),'°',1,['nasion','pronasale','pogonion']),
+    x('ft','Frankfort–tip angle','Frankfort-tip Angle',ftip,'°',1,['subnasale','pronasale','tragus','orbitale']),
+    x('usl','Upper lip – S-line','Upper Lip S-Line Position',line(sm,p.pogonion,p.labSup),'mm',2,['subnasale','pronasale','pogonion','labSup']),
+    x('lsl','Lower lip – S-line','Lower Lip S-Line Position',line(sm,p.pogonion,p.labInf),'mm',2,['subnasale','pronasale','pogonion','labInf']),
+    x('eu','Upper lip – E-line','Upper Lip E-Line Position',line(p.pronasale,p.pogonion,p.labSup),'mm',2,['pronasale','pogonion','labSup']),
+    x('el','Lower lip – E-line','Lower Lip E-Line Position',line(p.pronasale,p.pogonion,p.labInf),'mm',2,['pronasale','pogonion','labInf']),
+    x('bu','Upper lip – Burstone line','Upper Lip Burstone Line',line(p.subnasale,p.pogonion,p.labSup),'mm',2,['subnasale','pogonion','labSup']),
+    x('bl','Lower lip – Burstone line','Lower Lip Burstone Line',line(p.subnasale,p.pogonion,p.labInf),'mm',2,['subnasale','pogonion','labInf']),
+    x('hh','Holdaway H-line','Holdaway H Line',line(p.labSup,p.pogonion,p.labInf),'mm',2,['labSup','pogonion','labInf']),
+    x('mla','Mentolabial angle','Mentolabial Angle',angAt(p.sulcus,p.labInf,p.pogonion),'°',1,['labInf','sulcus','pogonion']),
+    x('ga','Gonial angle','Gonial Angle',angAt(p.gonion,notch,p.menton),'°',1,['tragus','gonion','menton']),
+    x('mpa','Mandibular plane angle','Mandibular Plane Angle',mpa,'°',1,['gonion','menton','tragus','orbitale']),
+    x('rm','Ramus to mandible ratio','Ramus to Mandible Ratio',d(p.tragus,p.gonion)/d(p.gonion,Q),'×',2,['tragus','gonion','menton','pogonion']),
+    x('gml','Gonion to mouth line','Gonion to mouth line',(p.gonion[1]-p.cheilion[1])*mm,'mm',1,['gonion','cheilion']),
+    x('cp','Recession relative to Frankfort','Recession relative to frankfort plane',(p.pogonion[0]-p.nasion[0])*mm,'mm',1,['nasion','pogonion']),
+    x('sca','Submental–cervical angle','Submental Cervical Angle',angAt(p.cervical,p.menton,p.neck),'°',1,['menton','cervical','neck']),
+  ].filter(Boolean);
+}
+
+function skin(F,W){
+  try{const cv=document.createElement('canvas');cv.width=cv.height=64;const g=cv.getContext('2d',{willReadFrequently:true});let tex=0,even=0;
+  for(const k of['cheekR','cheekL']){const [cx,cy]=F.pts[k],h=W*.06;g.drawImage(F.img,cx-h,cy-h,2*h,2*h,0,0,64,64);const D=g.getImageData(0,0,64,64).data,L=new Float32Array(4096);let sr=0,sr2=0;
+    for(let i=0;i<4096;i++){const R=D[i*4],G=D[i*4+1],B=D[i*4+2];L[i]=.299*R+.587*G+.114*B;const c=R-G;sr+=c;sr2+=c*c}
+    let lap=0;for(let y=1;y<63;y++)for(let x=1;x<63;x++){const i=y*64+x;lap+=Math.abs(4*L[i]-L[i-1]-L[i+1]-L[i-64]-L[i+64])}
+    tex+=lap/(62*62)/2;even+=Math.sqrt(Math.max(0,sr2/4096-(sr/4096)**2))/2}
+  return{tex,even}}catch(e){return null}
+}
+
+const DESC={
+  ntp:["How far the bottom of the nose sits below the nostril base (front view).", "0–3 mm is FaceIQ’s ideal: the nose bottom slightly below the nostril base."],
+  nbw:["Nose width at the wings divided by the width of the nose bridge.", "Higher = narrower bridge compared with the base."],
+  cbd:["How deep the dip in the middle of the upper lip is, below the two peaks.", "A visible but moderate dip (about 2–4 mm) is FaceIQ’s ideal."],
+  mcp:["Whether the mouth corners sit above or below where the lips meet.", "Positive = corners turned up, negative = turned down."],
+  jsl:["The angle at each jaw corner between the cheek and the chin, seen from the front.", "Smaller = sharper jaw corner."],
+  bri:["How much the forehead leans back from the brow to the hairline.", "Higher = more sloped forehead."],
+  ufs:["How much the upper forehead curves away from a straight line.", "Small = flat, straight forehead."],
+  cvn:["Profile angle from the nose bridge through the nose base to the chin.", "Under 180° = convex profile, over 180° = concave."],
+  cvg:["Profile angle from the brow through the nose base to the chin.", "Under 180° = convex profile."],
+  tcv:["Profile angle from the brow through the nose tip to the chin.", "Smaller = the nose sticks out more relative to brow and chin."],
+  fdh:["Ear-to-nose-base distance divided by nose-bridge-to-chin-fold height.", "Describes how deep the face is compared with how tall."],
+  imp:["Angle from the outer eye corner down to where the nose wing meets the cheek.", "Shows how far forward the midface sits under the eyes."],
+  za:["Angle between the chin-to-upper-lip line and the ear-to-eye-socket line.", "About 80° is ideal; smaller means the lips stick out more."],
+  np:["How far the nose tip sticks out compared with the length of the nose.", "Higher = more projected nose."],
+  nta:["The angle at the nose tip between its top and bottom.", "Smaller = sharper, more pointed tip."],
+  ntr:["How upturned the underside of the nose is.", "Higher = more upturned nose."],
+  nl:["The angle between the underside of the nose and the upper lip.", "Higher = more upturned nose / lip angle."],
+  nfa:["Angle at the nose bridge between the nose tip and the chin.", "Describes how much the nose projects from the face."],
+  nma:["Angle at the nose tip between the nose bridge and the chin.", "Describes nose projection against the chin."],
+  usl:["Upper lip distance from the line from mid-nose to chin (S-line).", "FaceIQ sign: negative = lip in front of the line."],
+  lsl:["Lower lip distance from the S-line.", "Negative = lip in front of the line."],
+  hh:["Lower lip distance from the line from upper lip to chin (Holdaway).", "Negative = lower lip in front of the line."],
+  gml:["How far the jaw corner sits below the mouth corner.", "Higher = jaw corner sits lower."],
+
+  iaa:['Angle at the base of the nose between lines to both outer eye corners.','FaceIQ compares it with the jaw frontal angle: in harmonious faces the two are nearly equal.'],
+  dev:['Difference between the alar angle and the jaw frontal angle.','Under 2.5° = the eye-nose triangle and the jaw follow the same shape.'],
+  ltp:['Base of the nose to where the lips meet, as a share of the base of the nose to the chin.','About one third: the upper lip area is a third of the lower face.'],
+  mnw:['Mouth width divided by nose width.','The mouth is usually about 1.5× as wide as the nose.'],
+  eu:['How far the upper lip sits from a line from the nose tip to the chin (Ricketts E-line).','FaceIQ sign: negative = lip in front of the line, positive = behind it.'],
+  el:['How far the lower lip sits from the nose-tip-to-chin line.','Negative = in front of the line, positive = behind it.'],
+  ftip:['Angle of the nose (base to tip) against the ear-to-eye-socket line.','Higher = more upturned nose.'],
+  afd:['Angle at the base of the nose between the ear and the lower eye socket.','Describes how far forward the midface sits.'],
+  t1:['Forehead height: hairline to brow level, as a share of total face height.','Faces look most balanced when the forehead, midface and lower face are about one third each.'],
+  t2:['Midface height: brow level to the base of the nose, as a share of face height.','About one third is the classic balanced proportion.'],
+  t3:['Lower face height: base of the nose to the bottom of the chin, as a share of face height.','About one third is balanced. A bit more often reads as stronger in men.'],
+  fwhr:['How wide your face is (cheekbone to cheekbone) compared with how tall the middle of it is (brows to upper lip).','Higher = wider, more compact face. Around 1.8–2.0 is the usual ideal.'],
+  tfh:['Full face height (hairline to chin) divided by face width.','Higher = longer, narrower face. Lower = rounder, wider face.'],
+  mid:['Distance between your pupils compared with the distance from the pupils down to the upper lip.','Below 1 = longer midface. Around 1 = compact midface, which is usually rated higher.'],
+  btw:['Width at the temples compared with width at the cheekbones.','Shows whether your upper face is as wide as your cheekbones or narrows in.'],
+  chh:['How high your cheekbones sit between the upper lip and the pupils (100% = level with the pupils).','Higher % = higher-set cheekbones, which is usually rated as more attractive.'],
+  lct:['Eye tilt: whether the outer corner of each eye sits higher than the inner corner.','Positive = outer corners higher ("hunter eyes" in looksmax terms). Negative = downturned eyes.'],
+  ear:['Eye width divided by eye height.','Higher = narrower, more almond eyes. Lower = rounder, more open eyes.'],
+  esr:['Distance between your pupils as a share of face width.','Shows whether your eyes are close-set or wide-set for your face.'],
+  oea:['The gap between your eyes compared with the width of one eye.','Classic rule: the gap should be about one eye wide (1.0×).'],
+  blw:['The length of both eyebrows together compared with face width.','Too short or too long brows both throw off the balance of the eye area.'],
+  bt:['Eyebrow angle: how much the brow rises from its inner end to the top of the arch.','Flatter brows read as more masculine, more arched brows as more feminine.'],
+  bls:['Distance from the pupils up to the brow line, divided by eye opening height.','Lower = brows sit closer to the eyes (more masculine look). Higher = more space between brow and eye.'],
+  mip:['Mouth width compared with the distance between your pupils.','Classic proportion: the mouth is a bit narrower than the pupil distance.'],
+  nw:['Nose width (nostril to nostril) divided by the gap between the inner eye corners.','Classic rule: the nose is about as wide as the gap between the eyes.'],
+  jfa:['Angle at the chin between the two jaw corners, seen from the front.','Smaller angle = wider, squarer jaw. Larger angle = narrower, more V-shaped jaw.'],
+  big:['Jaw width (corner to corner) as a % of cheekbone width.','Higher = wider jaw, which reads as more masculine.'],
+  lip:['Lower lip height divided by upper lip height.','Usually the lower lip is about 1.5× the upper lip.'],
+  chp:['Chin height (lower lip to chin bottom) compared with the philtrum (nose to upper lip).','Higher = longer chin relative to the space above the lip.'],
+  sym:['How much the left and right sides of your face differ, as a share of face width.','Lower is better. Under 1.5% is very symmetrical. Head tilt in the photo raises it.'],
+  tex:['How much fine detail (pores, bumps, spots) there is in the skin on your cheeks.','Lower = smoother skin. Very dependent on lighting and camera sharpness.'],
+  even:['How much the redness of your skin varies across the cheeks.','Lower = more even skin tone. Lighting strongly affects this.'],
+  ga:['The angle at the corner of your jaw, seen from the side.','Smaller angle = sharper, more defined jaw corner. Larger = softer, more rounded.'],
+  rm:['The length of the vertical part of your jaw (below the ear) compared with the horizontal part (to the chin).','Higher = longer vertical jaw, which reads as a stronger jaw.'],
+  mpa:['How steeply your jawline slopes down from the ear-to-eye line, seen from the side.','Lower = flatter, more horizontal jawline. Higher = steeper slope.'],
+  bu:['How far your upper lip sits from a line from the base of your nose to your chin.','FaceIQ sign: negative = lip in front of the line. Their ideal is a few mm in front.'],
+  bl:['How far your lower lip sits from the same nose-to-chin line.','Negative = in front of the line.'],
+  cp:['How far forward your chin sits compared with the top of your nose bridge, with the head levelled.','Positive = chin in front of the nose bridge. Negative = chin sits back (receding chin).'],
+  nf:['The angle where your forehead meets your nose bridge, seen from the side.','Smaller = deeper dip at the nose bridge. Larger = straighter forehead-to-nose line.'],
+  nl:['The angle between the bottom of your nose and your upper lip.','Higher = more upturned nose tip. Lower = more downturned.'],
+  mla:['The angle of the fold between your lower lip and chin.','Smaller = deeper fold. Larger = flatter area between lip and chin.'],
+  sca:['The angle between the underside of your chin and your neck.','Lower = sharper chin–neck angle, which looks more defined.']
+};
+const PILLARS=['Harmony','Angularity','Dimorphism','Features'];
+// FaceIQ method (from their Help Center): pillar = weighted power mean that leans toward weak items;
+// Harmony = 60% front + 40% side; overall = power mean with a tiny exponent (~geometric mean) of the 4 pillars.
+const KEYW={t1:2,t2:2,t3:2,mid:2,fwhr:2,esr:2,lct:2};
+const pmean=(xs,ws,p)=>{const W=ws.reduce((a,b)=>a+b,0);if(!W)return null;if(Math.abs(p)<1e-6)return Math.exp(xs.reduce((s,x,i)=>s+ws[i]*Math.log(Math.max(1.5,x)),0)/W);return(xs.reduce((s,x,i)=>s+ws[i]*Math.max(1.5,x)**p,0)/W)**(1/p)};
+const PEXP={Harmony:-1.5,Angularity:-.75,Dimorphism:-.75,Features:-.75};
+// score -> "1 in N" rarity (FaceIQ scale, 5 = average, symmetric)
+const RAR=[[5,2],[6,3.5],[6.5,6.5],[7,18],[7.5,60],[8,250],[8.5,2500],[9,20000],[9.5,100000],[10,1e6]];
+function topPct(x){const s=x>=5?x:10-x;let f=.5;for(let i=0;i<RAR.length-1;i++){const[a,ra]=RAR[i],[b,rb]=RAR[i+1];if(s>=a&&s<=b){f=1/Math.exp(Math.log(ra)+(Math.log(rb)-Math.log(ra))*(s-a)/(b-a));break}}if(s>=10)f=1e-6;return x>=5?{top:true,p:f*100}:{top:false,p:f*100}}
+const LABELS=[[9.5,'Near perfection'],[9,'Approaching perfection'],[8.5,'Outstanding'],[8,'Exceptional'],[7.5,'Excellent'],[7,'Great'],[6.5,'Very good'],[6,'Good'],[5.5,'Slightly above average'],[5,'Average'],[4,'Below average'],[3,'Poor'],[0,'Very poor']];
+const label=x=>LABELS.find(([t])=>x>=t)[1];
+const pctTxt=x=>{const r=topPct(x),v=r.p<.01?r.p.toPrecision(1):r.p<1?fmt(r.p,2):fmt(r.p,1);return r.top?`Top ${v}%`:`Bottom ${v}%`};
+const TIPS={
+  ltp:['Upper-lip area proportion','Mostly bone and teeth. A relaxed lip position in photos matters; an orthodontist can say if it’s dental.'],
+  mnw:['Mouth vs. nose width','Mostly structural; a natural smile in photos changes the mouth width.'],
+  iaa:['Eye–nose angle','Structural. Check the outer eye corner dots are exactly on the corners.'],dev:['Eye–nose vs. jaw shape','Lower body fat changes the jaw angle; the eye-nose angle is fixed. Check the jaw corner dots first.'],
+  eu:['Upper lip vs. E-line','Depends on nose and chin projection as much as the lips.'],el:['Lower lip vs. E-line','Depends on nose and chin projection as much as the lips.'],
+  ftip:['Nose tip angle','Structural; rhinoplasty can change the tip rotation.'],afd:['Midface depth','Structural. The ear and eye-socket dots are estimated: check them first.'],
+  t1:['Hairline sits high or low for your face','A hairstyle with or without a fringe changes how big the upper third looks. Hairline lowering or a transplant is what people discuss with a surgeon.'],
+  t2:['Midface third out of proportion','Mostly bone. Brow grooming and hairstyle shift the eye toward or away from it.'],
+  t3:['Lower third out of proportion','A beard shaped to add or remove chin length changes this visually. Orthodontic or jaw procedures are the structural route.'],
+  fwhr:['Face width to height','Lower body fat makes the cheekbones read wider and sharper. Beard and hair volume at the sides change the perceived width.'],
+  mid:['Midface looks long','Mostly structural. Keeping the upper lip relaxed in photos (not stretched) avoids exaggerating it.'],
+  lct:['Eye tilt','Very sensitive to photo angle and squinting: retake level with the camera. Structural changes are surgical (canthoplasty) and carry real risks.'],
+  ear:['Eye shape','A relaxed, slightly lower upper lid (not wide-eyed) in photos reads as more hooded. Good sleep reduces puffiness.'],
+  bt:['Brow tilt','The easiest fix on this list: shaping the tail and inner end of the brows changes the tilt directly.'],
+  bls:['Brow height','Brow grooming (removing hairs from the underside, or the top) moves the visible brow line. Don’t raise your brows in photos.'],
+  blw:['Brow length','Brow pencil or letting the tails grow in extends the length.'],
+  jfa:['Jaw angle from the front','Lower body fat and good tongue posture make the jaw outline clearer. A beard can square it visually. Fillers and implants are the procedures people discuss.'],
+  big:['Jaw width','Body fat, masseter use (chewing) and beard shape all change the visible jaw width.'],
+  chp:['Chin height','A beard can lengthen or shorten the chin visually. Chin filler or genioplasty are the structural options.'],
+  lip:['Lip balance','Lip liner and hydration change perceived fullness. Filler is common for the upper lip.'],
+  nw:['Nose width','Contouring in photos; rhinoplasty structurally.'],
+  ga:['Jaw corner angle (side)','Body fat and neck posture change how sharp it looks. Structural changes are implants or jaw surgery.'],
+  mpa:['Jaw slope (side)','Head posture (chin slightly down, neck forward) changes this a lot in photos. Mewing claims for adults are not backed by good evidence.'],
+  bu:['Upper lip position (side)','Often tied to teeth and bite position; an orthodontist can tell you if it’s dental.'],
+  bl:['Lower lip position (side)','Often tied to bite and chin position.'],
+  cp:['Chin projection','A chin that sits back can be made to read more forward with a beard; filler or a chin implant are the structural options.'],
+  sca:['Neck–chin angle','Body fat under the chin and posture matter most. Stand tall and push the head slightly forward in profile photos.'],
+  mla:['Lip–chin fold','Mostly structural; lower body fat helps definition.'],
+  nf:['Nose bridge angle','Structural (rhinoplasty territory).'],nl:['Nose–lip angle','Structural; rhinoplasty can change the nose tip rotation.'],
+  sym:['Asymmetry','Check the photo first: tilted heads and wide-angle lenses fake asymmetry. Small real asymmetries are normal in every face.'],
+  tex:['Skin texture','Daily sunscreen, a gentle retinoid at night, moisturiser, and seeing a dermatologist for acne or scarring.'],
+  even:['Skin tone','Sunscreen, niacinamide or vitamin C, and checking redness with a dermatologist. Lighting strongly affects this score.'],
+  tfh:['Face length','Hairstyle volume on top makes a face look longer; volume at the sides makes it look wider.'],
+  btw:['Temple width','Hair at the sides and lower body fat change how the temples read.'],
+  chh:['Cheekbone height','Lower body fat shows the cheekbones; contour in photos. Filler is the common procedure.'],
+  esr:['Eye spacing','Structural; brow and lash grooming can shift how wide-set the eyes look.'],oea:['Eye gap','Structural; lash and liner placement changes the look.'],
+  mip:['Mouth width','Mostly structural; a natural smile in photos changes it.'],rm:['Ramus length','Structural; a beard can make the jaw line read lower.']
+};
+
+// ---------- views ----------
+function View(key,cv,list,auto){
+  const v={key,cv,list,mode:'edit',i:0,drag:null,hover:null};
+  const ctx=cv.getContext('2d');
+  const S=()=>st[key];
+  v.draw=()=>{const P=S();if(!P)return;const w=cv.parentElement.clientWidth,k=w/P.img.width,dpr=devicePixelRatio||1;
+    cv.width=Math.round(w*dpr);cv.height=Math.round(P.img.height*k*dpr);cv.style.height=P.img.height*k+'px';ctx.setTransform(dpr*k,0,0,dpr*k,0,0);ctx.drawImage(P.img,0,0);
+    const sel=st.sel&&!!st.sel.side===(key==='S')?st.sel:null,u=sel?sel.uses:[],lw=1.6/k;
+    if(sel){ctx.strokeStyle='#e3120b';ctx.lineWidth=2.4/k;ctx.beginPath();u.forEach((n,i)=>{const q=P.pts[n];if(!q)return;i?ctx.lineTo(...q):ctx.moveTo(...q)});ctx.stroke()}
+    for(const [n]of list){const q=P.pts[n];if(!q)continue;const on=u.includes(n)||v.drag===n||v.hover===n;ctx.beginPath();ctx.arc(q[0],q[1],(on?5:3.4)/k,0,7);ctx.fillStyle=on?'#e3120b':(P.est&&P.est.has(n))?'#f39c12':'#7fd1ff';ctx.fill();ctx.lineWidth=lw;ctx.strokeStyle='#082029';ctx.stroke()}
+    if(v.drag){const q=P.pts[v.drag],R=60/k,Z=3;ctx.save();ctx.beginPath();ctx.arc(R+6/k,R+6/k,R,0,7);ctx.clip();ctx.drawImage(P.img,q[0]-R/Z,q[1]-R/Z,2*R/Z,2*R/Z,6/k,6/k,2*R,2*R);ctx.restore();ctx.strokeStyle='#fff';ctx.lineWidth=2/k;ctx.beginPath();ctx.arc(R+6/k,R+6/k,R,0,7);ctx.stroke();ctx.beginPath();ctx.moveTo(R+6/k-8/k,R+6/k);ctx.lineTo(R+6/k+8/k,R+6/k);ctx.moveTo(R+6/k,R+6/k-8/k);ctx.lineTo(R+6/k,R+6/k+8/k);ctx.strokeStyle='#e3120b';ctx.stroke()}
+    v.hint()};
+  v.hint=()=>{const h=$(key==='F'?'hF':'hS');if(!S())return;
+    if(v.mode==='place'){const it=list[v.i];h.innerHTML='';const b=document.createElement('b');b.textContent=`Click ${v.i+1}/${list.length}: `;h.append(b,it[1])}
+    else h.textContent=v.drag?(list.find(l=>l[0]===v.drag)||[])[1]:'Drag any dot that is off. A magnifier shows while you drag.'};
+  const pos=e=>{const r=cv.getBoundingClientRect(),k=S().img.width/r.width;return[(e.clientX-r.left)*k,(e.clientY-r.top)*k]};
+  const near=(q)=>{const k=S().img.width/cv.getBoundingClientRect().width;let best=null,bd=22*k;for(const[n]of list){const p=S().pts[n];if(p){const dd=d(p,q);if(dd<bd){bd=dd;best=n}}}return best};
+  cv.addEventListener('pointerdown',e=>{if(!S())return;const q=pos(e);
+    if(v.mode==='place'){S().pts[list[v.i][0]]=q;v.i++;if(v.i>=list.length){v.mode='edit';update()}v.draw();return}
+    const n=near(q);if(n){v.drag=n;cv.setPointerCapture(e.pointerId);v.draw()}});
+  cv.addEventListener('pointermove',e=>{if(!S())return;const q=pos(e);if(v.drag){S().pts[v.drag]=q;S().est&&S().est.delete(v.drag);v.draw()}else if(v.mode==='edit'){const n=near(q);if(n!==v.hover){v.hover=n;v.draw()}}});
+  const end=()=>{if(v.drag){v.drag=null;update()}};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+  v.undo=()=>{if(v.mode==='place'&&v.i>0){v.i--;delete S().pts[list[v.i][0]]}else if(v.mode==='edit'&&key==='S'){v.mode='place';v.i=list.length-1;delete S().pts[list[v.i][0]]}update();v.draw()};
+  v.restart=()=>{S().pts={};S().est=new Set();v.mode='place';v.i=0;update();v.draw()};
+  return v;
+}
+const VF=View('F',$('cF'),FRONT),VS=View('S',$('cS'),SIDE);
+new ResizeObserver(()=>{VF.draw();VS.draw()}).observe($('stF'));
+
+let fm=null,fmReady=null;
+const CDN='https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/';
+const addJs=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.append(s)});
+let BASE='mp/';
+const libReady=addJs('mp/face_mesh.js').catch(()=>{BASE=CDN;return addJs(CDN+'face_mesh.js')});
+let ssReady=null;const SCDN='https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/';
+function getSS(){if(ssReady)return ssReady;ssReady=libReady.then(()=>addJs((BASE==='mp/'?'seg/':SCDN)+'selfie_segmentation.js')).then(()=>{const ss=new SelfieSegmentation({locateFile:f=>(BASE==='mp/'?'seg/':SCDN)+f});ss.setOptions({modelSelection:0});return ss.initialize().then(()=>ss)});return ssReady}
+async function segMask(img,w,h){try{const ss=await getSS();const r=await new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('timeout')),20000);ss.onResults(x=>{clearTimeout(t);res(x)});ss.send({image:img}).catch(rej)});
+  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(r.segmentationMask,0,0,w,h);const D=g.getImageData(0,0,w,h).data,M=new Uint8Array(w*h);for(let i=0;i<w*h;i++)M[i]=Math.max(D[i*4],D[i*4+3]);return M}catch(e){return null}}
+function getFM(){if(fmReady)return fmReady;fmReady=libReady.then(()=>new Promise((res,rej)=>{try{fm=new FaceMesh({locateFile:f=>BASE+f});fm.setOptions({maxNumFaces:1,refineLandmarks:true,minDetectionConfidence:.4,minTrackingConfidence:.4});fm.initialize().then(()=>res(fm),rej);setTimeout(()=>rej(new Error('timeout')),25000)}catch(e){rej(e)}}));return fmReady}
+function detect1(img){return getFM().then(f=>new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('timeout')),20000);try{f.reset&&f.reset()}catch(e){}f.onResults(r=>{clearTimeout(t);res(r.multiFaceLandmarks&&r.multiFaceLandmarks[0])});f.send({image:img}).catch(rej)}))}
+// pass 1 on the whole photo, pass 2 on a zoomed crop of the face -> more precise points (returned in pixels)
+async function detect(img){
+  const W=img.width,H=img.height,a=await detect1(img);if(!a)return null;
+  let x0=1,y0=1,x1=0,y1=0;for(const p of a){x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y)}
+  const bw=(x1-x0)*W,bh=(y1-y0)*H,cx=(x0+x1)/2*W,cy=(y0+y1)/2*H,side=Math.max(bw,bh)*1.6;
+  const sx=Math.max(0,cx-side/2),sy=Math.max(0,cy-side/2),sw=Math.min(W-sx,side),sh=Math.min(H-sy,side),T=1024/Math.max(sw,sh);
+  let out=a.map(p=>({x:p.x*W,y:p.y*H}));
+  try{const c=document.createElement('canvas');c.width=Math.round(sw*T);c.height=Math.round(sh*T);c.getContext('2d').drawImage(img,sx,sy,sw,sh,0,0,c.width,c.height);
+    const b=await detect1(c);if(b&&b.length===a.length)out=b.map(p=>({x:sx+p.x*c.width/T,y:sy+p.y*c.height/T}))}catch(e){}
+  return out}
+const OVAL_R=[234,93,132,58,172,136,150,149,176,148,152],OVAL_L=[454,323,361,288,397,365,379,378,400,377,152];
+function lineX(p1,p2,p3,p4){const d=(p1[0]-p2[0])*(p3[1]-p4[1])-(p1[1]-p2[1])*(p3[0]-p4[0]);if(Math.abs(d)<1e-9)return null;const t=((p1[0]-p3[0])*(p3[1]-p4[1])-(p1[1]-p3[1])*(p3[0]-p4[0]))/d;return[p1[0]+t*(p2[0]-p1[0]),p1[1]+t*(p2[1]-p1[1])]}
+function snapPoly(q,poly){let best=poly[0],bd=1e18;for(let i=0;i<poly.length-1;i++){const a=poly[i],b=poly[i+1],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((q[0]-a[0])*dx+(q[1]-a[1])*dy)/(dx*dx+dy*dy||1))),p=[a[0]+t*dx,a[1]+t*dy],dd=d(p,q);if(dd<bd){bd=dd;best=p}}return best}
+// find the hairline: walk up the face midline from the top of the mesh until the colour stops looking like forehead skin
+function findHairline(img,P,L){
+  try{const W=img.width,H=img.height,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0);const D=g.getImageData(0,0,W,H).data;
+  const px=(x,y)=>{x=Math.round(x);y=Math.round(y);if(x<0||y<0||x>=W||y>=H)return null;const i=(y*W+x)*4;return[D[i],D[i+1],D[i+2]]};
+  const top=P(10),mid=P(151),chin=P(152),u=[top[0]-chin[0],top[1]-chin[1]],ul=Math.hypot(...u);u[0]/=ul;u[1]/=ul;const nx=-u[1],ny=u[0];
+  const sample=(x,y,r)=>{let s=[0,0,0],n=0;for(let k=-r;k<=r;k++){const q=px(x+nx*k,y+ny*k);if(q){s[0]+=q[0];s[1]+=q[1];s[2]+=q[2];n++}}return n?s.map(v=>v/n):null};
+  // skin reference from the forehead between mesh point 151 and 10
+  const refs=[];for(let t=0;t<=1;t+=.1){const x=mid[0]+(top[0]-mid[0])*t,y=mid[1]+(top[1]-mid[1])*t,q=sample(x,y,4);if(q)refs.push(q)}
+  if(refs.length<5)return null;const ref=[0,1,2].map(j=>avg(...refs.map(r=>r[j])));
+  const sd=Math.sqrt(avg(...refs.map(r=>(r[0]-ref[0])**2+(r[1]-ref[1])**2+(r[2]-ref[2])**2)));
+  const T=Math.max(32,3.5*sd),dist=q=>{const lr=Math.max(1,ref[0]+ref[1]+ref[2]),lq=Math.max(1,q[0]+q[1]+q[2]);const ch=Math.hypot(q[0]/lq-ref[0]/lr,q[1]/lq-ref[1]/lr)*600;return Math.max(Math.hypot(q[0]-ref[0],q[1]-ref[1],q[2]-ref[2]),ch)};
+  const maxS=1.4*d(P(9),P(10));let run=0;
+  for(let s=0;s<maxS;s+=1){const x=top[0]+u[0]*s,y=top[1]+u[1]*s,q=sample(x,y,3);if(!q)break;if(dist(q)>T){if(++run>=Math.max(4,ul*.01))return[x-u[0]*(run-1),y-u[1]*(run-1)]}else run=0}
+  return null}catch(e){return null}}
+function mapFront(lm,img){
+  const P=i=>[lm[i].x,lm[i].y],pts={},est=new Set();
+  for(const[n,,i]of FRONT){const q=lm[i]||lm[i===468?159:i===473?386:1];pts[n]=[q.x,q.y]}
+  // widest cheekbone point on each side (perpendicular to the midline)
+  const mx=(pts.pupilR[0]+pts.pupilL[0])/2,roll=Math.atan2(pts.pupilL[1]-pts.pupilR[1],pts.pupilL[0]-pts.pupilR[0]),lat=(q,sgn)=>sgn*((q[0]-mx)*Math.cos(roll)+(q[1]-pts.pupilR[1])*Math.sin(roll));
+  const wide=(ids,sgn)=>ids.map(P).reduce((b,q)=>lat(q,sgn)>lat(b,sgn)?q:b);
+  pts.zygR=wide([127,234,93],-1);pts.zygL=wide([356,454,323],1);
+  // jaw corner = where the back edge of the jaw (ramus) meets the lower edge (mandible), snapped onto the face outline
+  const go=(oval,r1,r2,m1,m2)=>{const x=lineX(P(r1),P(r2),P(m1),P(m2)),poly=oval.map(P);return x&&d(x,P(oval[4]))<d(P(oval[0]),P(152))*.6?snapPoly(x,poly):P(oval[4])};
+  pts.goR=go(OVAL_R,93,132,150,176);pts.goL=go(OVAL_L,323,361,379,400);
+  // FaceIQ's brow level (calibrated against FaceIQ on a real photo): 43% of the way from the lower inner brow edge to the nose bridge
+  {const by=(lm[55].y+lm[285].y)/2,ny=lm[168].y;pts.browLine=[lm[168].x,by+.43*(ny-by)]}
+  const h=findHairline(img,P,lm);
+  if(h)pts.trichion=h;else{const g=pts.glabella,sn=pts.subnasale;pts.trichion=[g[0]-(sn[0]-g[0]),g[1]-(sn[1]-g[1])];est.add('trichion')}
+  return{pts,est}}
+
+
+function load(file,key){
+  const url=URL.createObjectURL(file),img=new Image();
+  img.onload=async()=>{
+    const mx=1600,k=Math.min(1,mx/Math.max(img.width,img.height));let src=img;
+    if(k<1){const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);src=c}
+    st[key]={img:src,pts:{}};$(key==='F'?'cF':'cS').hidden=false;$(key==='F'?'emF':'emS').hidden=true;
+    if(key==='S'){$('undoS').hidden=$('redoS').hidden=$('autoS').hidden=false;autoS();return}
+    $('manF').hidden=false;$('undoF').hidden=true;VF.mode='edit';VF.draw();$('hF').textContent='Loading face model and finding landmarks…';
+    try{const lm=await detect(src);if(!lm)throw new Error('none');const r=mapFront(lm,src);st.F.pts=r.pts;st.F.est=r.est;
+      VF.draw();update();$('hF').textContent=r.est.has('trichion')?'Found your face. The hairline couldn’t be seen (orange dot): drag it to where your hair starts.':'Found your face and hairline. Check the dots, especially the jaw corners.'}
+    catch(e){$('hF').textContent='Automatic detection didn’t work here. Use “Place dots by hand”.';manual()}
+  };img.src=url;
+}
+function manual(){st.F.pts={};VF.mode='place';VF.i=0;$('undoF').hidden=false;update();VF.draw()}
+$('fileF').onchange=e=>e.target.files[0]&&load(e.target.files[0],'F');
+$('fileS').onchange=e=>e.target.files[0]&&load(e.target.files[0],'S');
+$('manF').onclick=manual;
+async function autoS(){const S=st.S;if(!S)return;$('hS').textContent='Finding your outline…';const sc=Math.min(1,600/Math.max(S.img.width,S.img.height)),mask=await segMask(S.img,Math.round(S.img.width*sc),Math.round(S.img.height*sc));if(st.S!==S)return;const r=autoSide(S.img,$('faceS').value,mask);
+  if(r){S.pts=r.pts;S.est=new Set(r.est);VS.mode='edit';update();VS.draw();$('hS').textContent=`Auto-placed (facing ${r.f==='R'?'right':'left'}). Check every dot — orange ones are estimated.`}
+  else{VS.restart();$('hS').textContent='Couldn’t find your outline (busy background?). Place the dots by hand — the guide tells you which.';setTimeout(()=>VS.hint(),2500)}}
+$('autoS').onclick=autoS;$('faceS').onchange=autoS;
+// ---- side profile: trace the outline against the background, then read the landmarks off its bumps and dips
+function autoSide(img,want,mask){
+  try{const sc=Math.min(1,600/Math.max(img.width,img.height)),w=Math.round(img.width*sc),h=Math.round(img.height*sc),c=document.createElement('canvas');c.width=w;c.height=h;
+  const g=c.getContext('2d',{willReadFrequently:true});g.filter='blur(1px)';g.drawImage(img,0,0,w,h);const D=g.getImageData(0,0,w,h).data;
+  const at=(x,y)=>{const i=(y*w+x)*4;return[D[i],D[i+1],D[i+2]]};
+  let best=null;
+  for(const f of want?[want]:['R','L']){const r=trace(f);if(r&&(!best||r.score>best.score))best=r}
+  if(!best)return null;const k=1/sc;
+  const pts={};for(const n in best.p)pts[n]=[best.p[n][0]*k,best.p[n][1]*k];
+  return{pts,est:best.est,f:best.f};
+  function trace(f){
+    const B=Math.max(4,Math.round(w*.03)),col=x=>f==='R'?w-1-x:x; // x counted from the background edge in front of the face
+    const bgRow=[];for(let y=0;y<h;y++){let s=[0,0,0],n=0;for(let yy=Math.max(0,y-10);yy<Math.min(h,y+11);yy+=2)for(let x=0;x<B;x++){const q=at(col(x),yy);s[0]+=q[0];s[1]+=q[1];s[2]+=q[2];n++}bgRow.push(s.map(v=>v/n))}
+    let noise=0,nn=0;for(let y=0;y<h;y+=3)for(let x=0;x<B;x++){const q=at(col(x),y),b=bgRow[y];noise+=(q[0]-b[0])**2+(q[1]-b[1])**2+(q[2]-b[2])**2;nn++}
+    const T=Math.max(26,3.5*Math.sqrt(noise/nn/3)*1.7);
+    const fw=new Array(h).fill(null);
+    if(mask){ // person mask from the segmentation model, refined to the strongest colour edge nearby
+      const E=Math.round(w*.02);
+      for(let y=0;y<h;y++){let x0=-1;for(let x=0;x<w;x++){if(mask[y*w+col(x)]>128&&mask[y*w+col(Math.min(w-1,x+1))]>128){x0=x;break}}
+        if(x0<0||x0<=E)continue;
+        let bx=x0,bg=-1;for(let x=Math.max(1,x0-6);x<=Math.min(w-2,x0+6);x++){const a=at(col(x-1),y),c2=at(col(x+1),y),gr=Math.hypot(a[0]-c2[0],a[1]-c2[1],a[2]-c2[2])-Math.abs(x-x0)*2;if(gr>bg){bg=gr;bx=x}}
+        fw[y]=w-bx}
+    }else for(let y=0;y<h;y++){const b=bgRow[y];let run=0;for(let x=B;x<w;x++){const q=at(col(x),y);if(Math.hypot(q[0]-b[0],q[1]-b[1],q[2]-b[2])>T){if(++run>=3){fw[y]=w-(x-2);break}}else run=0}}
+    // smooth (median 5 then mean 3), keep gaps
+    const med=fw.map((v,y)=>{if(v==null)return null;const a=[];for(let j=-2;j<=2;j++){const q=fw[y+j];if(q!=null)a.push(q)}a.sort((p,q)=>p-q);return a[a.length>>1]});
+    const F=med.map((v,y)=>{if(v==null)return null;let s=0,n=0;for(let j=-1;j<=1;j++){const q=med[y+j];if(q!=null){s+=q;n++}}return s/n});
+    const rows=F.map((v,y)=>v==null?-1:y).filter(y=>y>=0);if(rows.length<h*.25)return null;
+    const top=rows[0],bot=rows[rows.length-1],span=bot-top;
+    const amax=(a,b)=>{let bi=-1,bv=-1e9;for(let y=Math.max(0,Math.round(a));y<=Math.min(h-1,Math.round(b));y++)if(F[y]!=null&&F[y]>bv){bv=F[y];bi=y}return bi};
+    const dip=(a,b)=>{let bi=-1,bv=-1e9;for(let y=a+1;y<b;y++)if(F[y]!=null){const L=F[a]+(F[b]-F[a])*(y-a)/(b-a),dd=L-F[y];if(dd>bv){bv=dd;bi=y}}return bi};
+    const nose=amax(top+span*.15,top+span*.75);if(nose<0)return null;
+    const H=Math.max(20,(nose-top)*.8); // approx. nasion–chin height in rows
+    // smooth more strongly (beard/hair edges are noisy), scaled to face size
+    {const r=Math.max(2,Math.round(H*.025)),S2=F.map((v,y)=>{if(v==null)return null;let s=0,n=0;for(let j=-r;j<=r;j++){const q=F[y+j];if(q!=null){s+=q;n++}}return s/n});for(let y=0;y<h;y++)F[y]=S2[y]}
+    const prom=(y,side)=>{let mn=F[y];for(let j=1;j<=Math.round(.07*H);j++){const q=F[y+side*j];if(q==null)break;mn=Math.min(mn,q)}return F[y]-mn};
+    // local maxima below the nose = upper lip, lower lip, chin
+    const bumps=[];for(let y=Math.round(nose+.06*H);y<Math.min(h-2,nose+.75*H);y++){if(F[y]==null||F[y-1]==null||F[y+1]==null)continue;let isMax=true;for(let j=-3;j<=3;j++){const q=F[y+j];if(q!=null&&q>F[y])isMax=false}if(isMax&&prom(y,-1)>=H*.012&&prom(y,1)>=H*.012&&(!bumps.length||y-bumps[bumps.length-1]>H*.07))bumps.push(y)}
+    let labSup=bumps[0]??amax(nose+.12*H,nose+.3*H),labInf=bumps[1]??amax(labSup+.06*H,labSup+.25*H),pog=bumps[2]??amax(labInf+.1*H,labInf+.35*H);
+    if([labSup,labInf,pog].some(v=>v<0))return null;
+    const subnasale=dip(nose,labSup),sulcus=dip(labInf,pog);
+    const g0=amax(nose-.8*H,nose-.3*H);if(g0<0)return null;const nasion=dip(g0,nose),glabella=amax(nasion-.16*H,nasion-.03*H);
+    // chin underside: outline turns sharply backward after the chin
+    let menton=-1,cerv=-1;for(let y=pog+1;y<Math.min(h-1,pog+.5*H);y++){const a=F[y-1],b=F[y];if(a==null||b==null){if(menton<0)menton=y-1;continue}const sl=a-b;if(menton<0&&sl>1.2)menton=y-1;else if(menton>=0&&y>menton+2&&sl<.45){cerv=y;break}}
+    if(menton<0)menton=Math.round(pog+.12*H);if(cerv<0)cerv=Math.min(bot,Math.round(menton+.2*H));
+    let cervPt=null;
+    if(mask){ // walk back along the underside of the chin until we hit the neck
+      const xm=w-F[menton];let last=null;
+      for(let xe=Math.round(xm);xe<Math.min(w-1,xm+.8*H);xe++){const cc=col(xe);let yb=-1;
+        for(let y=Math.max(0,menton-Math.round(.05*H));y<Math.min(h,menton+.45*H);y++){if(mask[y*w+cc]<128&&y>0&&mask[(y-1)*w+cc]>=128){yb=y;break}}
+        if(yb<0)break;last=[xe,yb]}
+      if(last){cervPt=[f==='R'?w-1-last[0]:last[0],last[1]];cerv=last[1]}}
+    const neckY=Math.min(bot,Math.round(cerv+.3*H));
+    const X=y=>{const v=F[y]??F[y-1]??F[y+1];return f==='R'?w-1-(w-v):(w-v)};const dir=f==='R'?1:-1;
+    const pt=y=>[X(y),y];
+    const p={glabella:pt(glabella),nasion:pt(nasion),pronasale:pt(nose),subnasale:pt(subnasale),labSup:pt(labSup),labInf:pt(labInf),sulcus:pt(sulcus),pogonion:pt(pog),menton:pt(menton),cervical:cervPt||pt(cerv),neck:pt(neckY)};
+    if(Object.values(p).some(q=>q.some(v=>v==null||isNaN(v))))return null;
+    const hh=menton-nasion;
+    if(Math.abs(p.neck[0]-p.cervical[0])>.12*hh)p.neck=[p.cervical[0],neckY]; // outline jumped to something else (e.g. furniture)
+    // hidden points from average adult proportions (hh = nasion-to-chin height ~ 120 mm), checked on a real profile
+    p.orbitale=[p.nasion[0]-dir*.14*hh,p.nasion[1]+.12*hh];
+    p.tragus=[p.subnasale[0]-dir*.88*hh,p.orbitale[1]+.08*hh];
+    p.gonion=[p.tragus[0]+dir*.14*hh,p.tragus[1]+.46*hh];
+    p.canthus=[p.orbitale[0]-dir*.03*hh,p.orbitale[1]-.07*hh];
+    p.subalare=[p.subnasale[0]-dir*.1*hh,p.subnasale[1]-.03*hh];
+    p.cheilion=[(p.labSup[0]+p.labInf[0])/2-dir*.16*hh,(p.labSup[1]+p.labInf[1])/2];
+    // nose points read off the outline between nasion, tip and subnasale
+    const at_=fr=>{const y=Math.round(fr);return pt(Math.max(top,Math.min(bot,y)))};
+    p.rhinion=at_(nasion+.55*(nose-nasion));p.supratip=at_(nasion+.85*(nose-nasion));p.infratip=at_(nose+.3*(subnasale-nose));p.columella=at_(nose+.6*(subnasale-nose));
+    // side hairline: walk up the outline from the brow until the colour stops looking like forehead skin
+    const est=['tragus','orbitale','gonion','canthus','subalare','cheilion','rhinion','supratip','infratip','columella','trichion','forehead'];
+    let trY=-1;{const inner=y=>{const xe=w-F[y]+4;const q=at(col(Math.min(w-1,Math.max(0,Math.round(xe)))),y);return q};
+      const refs=[];for(let y=glabella-Math.round(.12*H);y<glabella;y++)if(F[y]!=null&&y>=0)refs.push(inner(y));
+      if(refs.length>3){const ref=[0,1,2].map(j=>avg(...refs.map(r=>r[j])));let run=0;
+        for(let y=glabella-Math.round(.12*H);y>Math.max(top,glabella-1.1*H);y--){if(F[y]==null)break;const q=inner(y);if(Math.hypot(q[0]-ref[0],q[1]-ref[1],q[2]-ref[2])>45){if(++run>=4){trY=y+3;break}}else run=0}}}
+    if(trY>0){p.trichion=pt(trY);p.forehead=pt(Math.round((trY+glabella)/2))}
+    else{p.trichion=[p.glabella[0]-dir*.06*hh,p.glabella[1]-.55*hh];p.forehead=[p.glabella[0]-dir*.02*hh,p.glabella[1]-.27*hh];}
+    const mean=avg(...rows.map(y=>F[y])),score=(F[nose]-mean)+(bumps.length>=3?.05*w:0)+(hh>0?0:-1e6);
+    return{p,score,f,est}}
+  }catch(e){return null}}
+$('undoF').onclick=()=>VF.undo();$('undoS').onclick=()=>VS.undo();$('redoS').onclick=()=>VS.restart();
+$('sex').onchange=e=>{st.sex=e.target.value;update()};$('eth').onchange=e=>{st.eth=e.target.value;update()};
+
+// ---------- results ----------
+let MET=[];
+const fmt=(v,dp)=>(Math.round(v*10**dp)/10**dp).toFixed(dp);
+const phi=z=>{const t=1/(1+.2316419*Math.abs(z)),y=.3989423*Math.exp(-z*z/2)*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-y:y};
+function ideal(m){return m.ideal}
+const scoreOf=m=>sc(m.v,m.ideal.lo,m.ideal.hi,m.ideal.t,m.ideal.e);
+function update(){
+  st.sex=$('sex').value;
+  MET=[];
+  if(st.F&&VF.mode==='edit'&&FRONT.every(([k])=>st.F.pts[k]))MET.push(...frontMetrics(st.F));
+  if(st.S&&VS.mode==='edit')MET.push(...sideMetrics(st.S));
+  let HF=null,HS=null;const estOf=m=>{const P=m.side?st.S:st.F;return P&&P.est&&m.uses.some(u=>P.est.has(u))};const ps={},part=(p,list)=>{list=list.filter(m=>!estOf(m));if(!list.length)return null;return pmean(list.map(m=>{const I=ideal(m,p);return sc(m.v,I.lo,I.hi,I.t,I.e)}),list.map(m=>(KEYW[m.id]||1)*(estOf(m)?0:1)),PEXP[p])};
+  // FaceIQ harmony (fitted): 10 minus the weighted point losses; measurements we can't take are assumed to lose like the rest
+  const harm=(L,view)=>{L=L.filter(m=>!estOf(m));if(!L.length)return null;const Wt=FQ_W[view],all=Object.values(Wt).reduce((a,b)=>a+b,0);let wp=0,D=0;
+    for(const m of L){const w=Wt[m.fq]??.065;wp+=w;D+=w*(10-scoreOf(m))}return Math.max(0,Math.min(10,10-D*all/wp))};
+  for(const p of PILLARS){const L=MET.filter(m=>m.pil.includes(p));if(!L.length)continue;
+    if(p==='Harmony'){HF=harm(L.filter(m=>!m.side),'front');HS=harm(L.filter(m=>m.side),'side');ps[p]=HF!=null&&HS!=null?.6*HF+.4*HS:(HF??HS)}
+    else{const k=L.filter(m=>!estOf(m));if(k.length)ps[p]=avg(...k.map(scoreOf))}}
+  const ks=Object.keys(ps),ov=ks.length?pmean(ks.map(k=>ps[k]),ks.map(()=>1),.04):null;
+  $('ov').innerHTML=(ov==null?'–':fmt(ov,1))+'<small>/10</small>';
+  if(ov!=null)$('pct').textContent=`${pctTxt(ov)} · ${label(ov)}${ks.length<4?' (not all pillars yet)':''}`;
+  else $('pct').textContent=st.F?'Finish placing the front dots':'Add a front photo to start';
+  const bar=(v)=>`<span class="trk"><i class="${v!=null&&v<5?'lo':''}" style="width:${v==null?0:v*10}%"></i></span><b>${v==null?'–':fmt(v,1)}</b>`;
+  $('pills').innerHTML=PILLARS.map(p=>{const v=ps[p];let h=`<div class="pill"><span>${p}</span>${bar(v)}<span class="pl">${v==null?'':label(v)+' · '+pctTxt(v)}</span></div>`;
+    if(p==='Harmony')h+=`<div class="sub"><div class="pill"><span><span class="chip cf">Front</span> harmony</span>${bar(HF)}</div><div class="pill"><span><span class="chip cs">Side</span> harmony</span>${bar(HS)}</div><p class="pl" style="margin:0">Harmony = 60% front + 40% side${HF!=null&&HS==null?' — add a side photo for the full score':''}</p></div>`;
+    return h}).join('');
+  const inTab=MET.filter(m=>m.pil.includes(st.tab)),nF=inTab.filter(m=>!m.side).length,nS=inTab.filter(m=>m.side).length;
+  if(st.view==='side'&&!nS&&nF)st.view='front';
+  $('tabs').innerHTML=PILLARS.map(p=>`<button aria-pressed="${p===st.tab}" data-p="${p}">${p}</button>`).join('')+
+    `<span class="vw"><button aria-pressed="${st.view!=='side'}" data-v="front"><span class="chip cf">Front</span> ${nF}</button><button aria-pressed="${st.view==='side'}" data-v="side"><span class="chip cs">Side</span> ${nS}</button></span>`;
+  const rows=inTab.filter(m=>st.view==='side'?m.side:!m.side);
+  $('rows').innerHTML=rows.length?rows.map(m=>{const I=ideal(m,st.tab),s=sc(m.v,I.lo,I.hi,I.t,I.e);return`<tr class="m${st.sel&&st.sel.id===m.id?' on':''}" data-id="${m.id}" tabindex="0"><td><b class="mn">${m.name}${estOf(m)?' <span class="estb">not counted yet — check the orange dots</span>':''}</b><span class="md">${DESC[m.id]?DESC[m.id][0]:''}</span></td><td>${fmt(m.v,m.dp)}${m.u}</td><td class="mut">${fmt(I.lo,m.dp)}–${fmt(I.hi,m.dp)}${m.u}</td><td class="s"><span class="mini"><span class="trk"><i class="${s<5?'lo':''}" style="width:${s*10}%"></i></span>${fmt(s,1)}</span></td></tr>`}).join(''):`<tr><td colspan="4" class="mut">${st.view==='side'?(st.S?'Finish the side dots to see these.':'Add a side photo to see side measurements.'):st.F?'No front measurements in this pillar.':'Add a front photo to see measurements.'}</td></tr>`;
+  const weak=[];const seen=new Set();for(const m of MET){const s=Math.min(...m.pil.map(p=>{const I=ideal(m,p);return sc(m.v,I.lo,I.hi,I.t,I.e)}));if(s<6.5&&TIPS[m.id]&&!seen.has(m.id)){seen.add(m.id);weak.push([s,m])}}
+  weak.sort((a,b)=>a[0]-b[0]);
+  $('plan').innerHTML=weak.length?weak.slice(0,8).map(([s,m])=>`<li><b>${TIPS[m.id][0]} · ${fmt(s,1)}</b>${TIPS[m.id][1]}</li>`).join(''):`<li class="mut">${MET.length?'Nothing below 6.5. Retake photos in even light to check the result holds.':'Your weakest measurements will be listed here, with what can and can’t be changed.'}</li>`;
+  const box=$('info'),m=st.sel&&MET.find(x=>x.id===st.sel.id);
+  if(m){const I=ideal(m,st.tab),sco=sc(m.v,I.lo,I.hi,I.t,I.e),D=DESC[m.id]||['',''],u=m.u;
+    const vd=m.v<I.lo?`Below the ideal range by ${fmt(I.lo-m.v,m.dp)}${u}`:m.v>I.hi?`Above the ideal range by ${fmt(m.v-I.hi,m.dp)}${u}`:'Inside the ideal range';
+    box.innerHTML=`<h4>${m.name} — ${fmt(m.v,m.dp)}${u}</h4><p>${D[0]}</p><p>${D[1]}</p><p class="verdict">${vd} (ideal ${fmt(I.lo,m.dp)}–${fmt(I.hi,m.dp)}${u}) · score ${fmt(sco,1)}/10</p><p class="mut" style="font-size:13px">The red line on your ${m.side?'side':'front'} photo shows the points used.</p>`}
+  else box.innerHTML='<b>Click any measurement</b> to see what it means and where it is on your photo.';
+  VF.draw();VS.draw();
+}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.v)st.view=b.dataset.v;else st.tab=b.dataset.p;update()};
+const pick=e=>{const tr=e.target.closest('tr.m');if(!tr)return;const m=MET.find(x=>x.id===tr.dataset.id);st.sel=st.sel&&st.sel.id===m.id?null:m;update();($(m.side?'stS':'stF')).scrollIntoView({behavior:'smooth',block:'nearest'})};
+$('rows').onclick=pick;$('rows').onkeydown=e=>{if(e.key==='Enter')pick(e)};
+update();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#sex,#eth').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
